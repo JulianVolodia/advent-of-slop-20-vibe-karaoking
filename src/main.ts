@@ -230,7 +230,7 @@ let musicReady = false;
 let working = false;
 const busy = (on: boolean): void => {
   working = on;
-  for (const button of [transcribeButton, finishVerseButton, lyricsFromPromptButton, toSyncButton, stableButton, sampleButton]) {
+  for (const button of [transcribeButton, finishVerseButton, lyricsFromPromptButton, toSyncButton, stableButton, jingleButton]) {
     button.disabled = on;
   }
   musicGenerate.disabled = on || !musicReady;
@@ -318,26 +318,6 @@ stableButton.addEventListener('click', () => {
     })
     .finally(() => {
       stableButton.disabled = false;
-    });
-});
-
-const sampleButton = $<HTMLButtonElement>('#load-sample');
-sampleButton.addEventListener('click', () => {
-  sampleButton.disabled = true;
-  say('Loading the sample song...');
-  fetch('./sample-song.mp3')
-    .then((response) => {
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return response.blob();
-    })
-    .then((blob) => {
-      loadSong(new File([blob], 'Jungle Ropes.mp3', { type: 'audio/mpeg' }));
-    })
-    .catch((error: unknown) => {
-      say(`The sample did not load: ${error instanceof Error ? error.message : String(error)}. Try again, or choose a file.`);
-    })
-    .finally(() => {
-      sampleButton.disabled = false;
     });
 });
 
