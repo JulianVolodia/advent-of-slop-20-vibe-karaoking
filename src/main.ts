@@ -2,7 +2,7 @@
 // Everything runs in this browser. The song is read from a local file and never uploaded anywhere.
 
 import { finishVerseInWorker, loadModelInWorker, transcribeInWorker } from './worker-client';
-import { clearOnnxModel, downloadOnnxModel, generateOnnxMusic, ONNX_CACHE_NAME, ONNX_REPO, onnxModelStored } from './music-onnx';
+import { clearOnnxModel, downloadOnnxModel, generateOnnxMusic, ONNX_CACHE_NAME, ONNX_REPO, onMusicStage, onnxModelStored } from './music-onnx';
 import { verifyCachedRepo, type VerifyResult } from './verify';
 import { buildMelody, renderMelody } from './melody';
 
@@ -602,6 +602,9 @@ onnxClear.addEventListener('click', () => {
 });
 
 void refreshOnnxState();
+
+// Each stage of the music engine (loading, steps, decoding) goes to the activity log under the player.
+onMusicStage(logActivity);
 
 // The clip is made in this browser and loads into the player like a file picked from the disk.
 musicGenerate.addEventListener('click', () => {

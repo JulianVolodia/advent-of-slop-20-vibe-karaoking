@@ -53,6 +53,16 @@ export interface OnnxEngine {
   decoder: ort.InferenceSession;
 }
 
+// Every stage of loading and generating is reported here, so the page can show what is happening.
+let stage: (text: string) => void = () => {};
+export const onMusicStage = (fn: (text: string) => void): void => {
+  stage = fn;
+};
+
+// Lets the browser paint before the next heavy step, so the page log and the progress bar keep moving.
+const yieldToPaint = (): Promise<void> =>
+  new Promise((resolve) => requestAnimationFrame(() => window.setTimeout(resolve, 0)));
+
 // The music engine has its own loader: built once from the cached weights, freed on its own, and it shares no state
 // with the speech or language models. Creating the sessions is the heavy step, so the engine is kept until unloaded.
 const musicLoader = createModelLoader<OnnxEngine>(
@@ -200,12 +210,24 @@ const createTokenizer = async (read: ReadFile): Promise<PreTrainedTokenizer> => 
 
 // Builds the engine from files read through `read`. Used by the browser (Cache Storage) and by the tests (disk).
 export const createOnnxEngine = async (read: ReadFile): Promise<OnnxEngine> => {
+  stage('Music: starting the engine (the first time takes a while)');
+  await yieldToPaint();
   configureOrt();
+  stage('Music: reading the tokenizer');
   const tokenizer = await createTokenizer(read);
+  await yieldToPaint();
+  stage('Music: loading the text encoder (1 of 4)');
   const textEncoder = await createSession(read, 'text_encoder_q4');
+  await yieldToPaint();
+  stage('Music: loading the duration encoder (2 of 4)');
   const numberConditioner = await createSession(read, 'number_conditioner');
+  await yieldToPaint();
+  stage('Music: loading the diffusion model (3 of 4)');
   const dit = await createSession(read, 'dit_q4');
+  await yieldToPaint();
+  stage('Music: loading the decoder (4 of 4)');
   const decoder = await createSession(read, 'decoder_q4');
+  stage('Music: engine ready');
   return { tokenizer, textEncoder, numberConditioner, dit, decoder };
 };
 
@@ -354,6 +376,7 @@ export const sampleLatents = async (
     }
     x = nextX;
     onStep(i + 1, STEPS);
+    await yieldToPaint();
   }
   return x;
 };
@@ -426,10 +449,17 @@ export const generateWithEngine = async (
   onStep: (step: number, total: number) => void,
   seed: number = Math.floor(Math.random() * 2 ** 31),
 ): Promise<Blob> => {
+  stage(`Music: reading the prompt, ${seconds} s`);
+  await yieldToPaint();
   const cond = await conditionOnPrompt(engine, prompt, seconds);
   const frames = latentLength(seconds);
+  stage('Music: making the sound, step by step');
   const latents = await sampleLatents(engine, cond, frames, seed, onStep);
+  stage('Music: decoding the sound');
+  await yieldToPaint();
   const channels = await decodeLatents(engine, latents, frames, seconds);
+  stage('Music: writing the WAV file');
+  await yieldToPaint();
   return encodeWav(channels, RATE);
 };
 
