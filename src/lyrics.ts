@@ -90,5 +90,5 @@ export const finishVerse = async (
   const known = new Set(lyrics.split('\n').map((line) => line.trim().toLowerCase()));
   return cleanLines(reply)
     .filter((line) => !known.has(line.toLowerCase()))
-    .slice(0, 8);
+    .slice(0, brief === '' ? 8 : 16);
 };
