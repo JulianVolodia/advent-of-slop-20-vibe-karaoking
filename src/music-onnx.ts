@@ -108,7 +108,9 @@ export const downloadOnnxModel = async (onProgress: (progress: OnnxDownloadProgr
   const cache = await openCache();
   const { chunkNames, chunkBytes } = await fetchManifests();
   // The small files come first; their sizes add to the chunk total as they arrive.
-  const smallFiles = [...MODEL_NAMES.map((name) => `onnx/${name}.onnx`), ...TOKENIZER_FILES];
+  // The manifests are read by the engine from the cache, so they are stored with the small files.
+  const manifestFiles = MODEL_NAMES.map((name) => `onnx/${MANIFEST_NAMES[name]}`);
+  const smallFiles = [...MODEL_NAMES.map((name) => `onnx/${name}.onnx`), ...manifestFiles, ...TOKENIZER_FILES];
   let smallBytes = 0;
   let done = 0;
   const totalNow = (): number => chunkBytes + smallBytes;

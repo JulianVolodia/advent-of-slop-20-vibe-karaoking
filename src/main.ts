@@ -331,7 +331,12 @@ const MUSIC_REQUIRED_FILES = [
   'onnx/decoder_q4.onnx',
   'onnx/decoder_q4_chunk_0.data',
   'onnx/number_conditioner.onnx',
+  'onnx/text_encoder_q4_chunks.json',
+  'onnx/dit_q4_chunks.json',
+  'onnx/decoder_q4_chunks.json',
+  'onnx/number_conditioner_chunks.json',
   'tokenizer/tokenizer.json',
+  'tokenizer/tokenizer_config.json',
 ];
 
 const modelCached = async (repo: string): Promise<boolean> => {
