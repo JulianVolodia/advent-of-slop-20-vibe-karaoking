@@ -2,7 +2,7 @@
 // Everything runs in this browser. The song is read from a local file and never uploaded anywhere.
 
 import { finishVerseInWorker, loadModelInWorker, transcribeInWorker } from './worker-client';
-import { clearMusicModel, downloadMusicModel, musicModelStored } from './music-model';
+import { generateMusic, musicServerStatus } from './music-model';
 import { buildMelody, renderMelody } from './melody';
 
 type Line = { text: string; start: number | null };
@@ -59,6 +59,22 @@ const say = (text: string): void => {
   message.textContent = text;
 };
 
+// Whether the music server on this computer answered the last check; null when it did not.
+let musicDevice: string | null = null;
+
+// While one slow job runs (transcribing, finishing the verse, melody, music, loading), the other jobs and the
+// lyrics box wait, so one job cannot overwrite what another is writing.
+let working = false;
+const busy = (on: boolean): void => {
+  working = on;
+  for (const button of [transcribeButton, finishVerseButton, melodyButton, toSyncButton, stableButton, sampleButton]) {
+    button.disabled = on;
+  }
+  musicGenerate.disabled = on || musicDevice === null;
+  fileInput.disabled = on;
+  lyricsInput.readOnly = on;
+};
+
 const fmt = (seconds: number): string => {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
   const whole = Math.floor(seconds);
@@ -108,7 +124,11 @@ const loadSong = (file: File): void => {
   player.hidden = false;
   songKey = `karaoke:${file.name}:${file.size}`;
   // The lyrics box is left as it is: nothing is refilled from an earlier visit, so every transcription is new.
-  say('');
+  say(
+    lyricsInput.value.trim() === ''
+      ? `Loaded ${file.name}. Next: step 2, write the lyrics, transcribe them or make them.`
+      : `Loaded ${file.name}. Next: check the lyrics, then press Time the lyrics.`,
+  );
 };
 
 fileInput.addEventListener('change', () => {
@@ -172,12 +192,12 @@ media.addEventListener('durationchange', () => {
 
 toSyncButton.addEventListener('click', () => {
   if (objectUrl === null) {
-    say('Choose a song first.');
+    say('Load a song first: pick a file in step 1, or load one of the two samples.');
     return;
   }
   const parsed = parseLyrics(lyricsInput.value);
   if (parsed.length === 0) {
-    say('Paste the lyrics first.');
+    say('Add the lyrics first (step 2): paste them, transcribe the song or make a melody.');
     return;
   }
   const saved = load();
@@ -193,13 +213,14 @@ const transcribeButton = $<HTMLButtonElement>('#transcribe');
 
 transcribeButton.addEventListener('click', () => {
   if (currentFile === null || songKey === '') {
-    say('Choose a song first.');
+    say('Load a song first: pick a file in step 1, or load one of the two samples.');
     return;
   }
+  if (lyricsInput.value.trim() !== '' && !window.confirm('Replace the lyrics in the box with the transcription?')) return;
   const key = songKey;
   const file = currentFile;
-  transcribeButton.disabled = true;
-  say('Starting the transcription...');
+  busy(true);
+  say('Starting the transcription. The first run downloads the speech model (about 700 MB).');
   // The speech model runs in a Web Worker, so the page keeps responding while it listens.
   void transcribeInWorker(file, say)
     .then((segments) => {
@@ -221,7 +242,7 @@ transcribeButton.addEventListener('click', () => {
       say(`Transcription failed: ${error instanceof Error ? error.message : String(error)}`);
     })
     .finally(() => {
-      transcribeButton.disabled = false;
+      busy(false);
     });
 });
 
@@ -236,8 +257,8 @@ melodyButton.addEventListener('click', () => {
     return;
   }
   const melody = buildMelody(rawLines);
-  melodyButton.disabled = true;
-  say('Rendering the melody...');
+  busy(true);
+  say('Rendering the melody. It becomes the loaded song, replacing the current one.');
   renderMelody(melody)
     .then((blob) => {
       loadSong(new File([blob], 'Melody.wav', { type: 'audio/wav' }));
@@ -255,7 +276,7 @@ melodyButton.addEventListener('click', () => {
       say(`The melody did not render: ${error instanceof Error ? error.message : String(error)}`);
     })
     .finally(() => {
-      melodyButton.disabled = false;
+      busy(false);
     });
 });
 
@@ -265,9 +286,11 @@ const progressBox = $<HTMLElement>('#progress');
 const progressFill = $<HTMLElement>('#progress-fill');
 const progressLabel = $<HTMLElement>('#progress-label');
 const musicState = $<HTMLElement>('#music-state');
-const musicConsent = $<HTMLInputElement>('#music-consent');
-const musicDownload = $<HTMLButtonElement>('#music-download');
-const musicClear = $<HTMLButtonElement>('#music-clear');
+const musicCheck = $<HTMLButtonElement>('#music-check');
+const musicGenerate = $<HTMLButtonElement>('#music-generate');
+const musicPrompt = $<HTMLTextAreaElement>('#music-prompt');
+const musicSeconds = $<HTMLInputElement>('#music-seconds');
+const musicHint = $<HTMLElement>('#music-hint');
 const clearCache = $<HTMLButtonElement>('#clear-cache');
 
 const showProgress = (percent: number, label: string): void => {
@@ -276,10 +299,16 @@ const showProgress = (percent: number, label: string): void => {
   progressLabel.textContent = label;
 };
 
+// Whether the music server on this computer answers, and on which device it runs.
 const refreshMusicState = async (): Promise<void> => {
-  const stored = await musicModelStored();
-  musicState.textContent = stored ? 'downloaded' : 'not downloaded';
-  musicClear.disabled = !stored;
+  const device = await musicServerStatus();
+  musicDevice = device;
+  musicState.textContent = device === null ? 'server not running' : `server running on ${device}`;
+  musicHint.textContent =
+    device === null
+      ? 'Generate the music is off: start tools/stable-audio-server.py on this computer, then press Check the music server.'
+      : 'The generated clip replaces the song loaded now.';
+  musicGenerate.disabled = working || device === null;
 };
 
 // Speech and language models: the worker downloads them, and the bar follows the file being downloaded.
@@ -298,33 +327,38 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-m
   });
 }
 
-musicConsent.addEventListener('change', () => {
-  musicDownload.disabled = !musicConsent.checked;
+musicCheck.addEventListener('click', () => {
+  void refreshMusicState();
 });
 
-musicDownload.addEventListener('click', () => {
-  if (!musicConsent.checked) return;
-  musicDownload.disabled = true;
-  showProgress(0, 'Music model: starting...');
-  downloadMusicModel((percent, file) => showProgress(percent, `Music model: ${file} ${percent.toFixed(1)}%`))
-    .then(() => showProgress(100, 'Music model: stored in this browser'))
-    .catch((error: unknown) => showProgress(0, `Music model failed: ${error instanceof Error ? error.message : String(error)}`))
+// The clip is made by the server on this computer and loads into the player like a file picked from the disk.
+musicGenerate.addEventListener('click', () => {
+  const prompt = musicPrompt.value.trim();
+  if (prompt === '') {
+    say('Write a music prompt first.');
+    return;
+  }
+  const seconds = Math.min(120, Math.max(5, Number(musicSeconds.value) || 30));
+  busy(true);
+  say(`Generating ${seconds} s of music. The first clip takes longer, while the model loads.`);
+  generateMusic(prompt, seconds)
+    .then((blob) => {
+      loadSong(new File([blob], 'Generated music.wav', { type: 'audio/wav' }));
+      say('Music ready. It is loaded as the song. Next: step 2, the lyrics.');
+    })
+    .catch((error: unknown) => {
+      say(`The music was not made: ${error instanceof Error ? error.message : String(error)}. Is tools/stable-audio-server.py running?`);
+    })
     .finally(() => {
-      musicDownload.disabled = !musicConsent.checked;
+      busy(false);
       void refreshMusicState();
     });
-});
-
-musicClear.addEventListener('click', () => {
-  void clearMusicModel().then(() => {
-    showProgress(0, 'Music model deleted.');
-    void refreshMusicState();
-  });
 });
 
 clearCache.addEventListener('click', () => {
   // The speech and language models are kept by transformers.js in this cache. Models already loaded in this tab
   // stay in memory until the page is reloaded.
+  if (!window.confirm('Delete the downloaded speech and language models? They download again the next time they are needed.')) return;
   void caches.delete('transformers-cache').then((deleted) => {
     showProgress(0, deleted ? 'Speech and language caches cleared. Reload the page to load them again.' : 'Nothing to clear.');
   });
@@ -339,11 +373,11 @@ const finishVerseButton = $<HTMLButtonElement>('#finish-verse');
 finishVerseButton.addEventListener('click', () => {
   const current = lyricsInput.value.trim();
   if (current === '') {
-    say('Paste or transcribe some lyrics first.');
+    say('Paste or transcribe some lyrics first. Finish the verse adds lines after them.');
     return;
   }
-  finishVerseButton.disabled = true;
-  say('Starting the language model...');
+  busy(true);
+  say('Starting the language model. The first run downloads it (about 800 MB).');
   // The language model runs in a Web Worker. The text appears in the box as the model writes it.
   void finishVerseInWorker(current, say, (written) => {
     lyricsInput.value = `${current}\n\n${written}`;
@@ -361,7 +395,7 @@ finishVerseButton.addEventListener('click', () => {
       say(`Finishing the verse failed: ${error instanceof Error ? error.message : String(error)}`);
     })
     .finally(() => {
-      finishVerseButton.disabled = false;
+      busy(false);
     });
 });
 
@@ -392,8 +426,12 @@ const renderSync = (): void => {
   const current = lines[index - 1];
   syncNow.textContent = index === 0 ? 'Press Play, then tap at the first line.' : (current?.text ?? '');
   syncNext.textContent = done ? 'All lines timed. Press Done to sing.' : (lines[index]?.text ?? '');
-  syncCount.textContent = `${Math.min(index, lines.length)} / ${lines.length}`;
+  syncCount.textContent = `${Math.min(index, lines.length)} of ${lines.length} timed`;
   syncTap.disabled = done;
+  // The primary (pink) button is the next step: Next line while lines are left, then Done.
+  syncTap.classList.toggle('primary', !done);
+  syncDone.classList.toggle('primary', done);
+  syncUndo.disabled = index === 0;
   syncPlay.textContent = media.paused ? 'Play' : 'Pause';
 };
 
@@ -422,6 +460,8 @@ const renderSing = (): void => {
     const row = document.createElement('button');
     row.type = 'button';
     row.className = line.start === null ? 'line untimed' : 'line';
+    row.disabled = line.start === null;
+    row.title = line.start === null ? 'Not timed yet' : `Jump to ${fmt(line.start)}`;
     row.textContent = line.text;
     row.addEventListener('click', () => {
       if (line.start === null) return;
@@ -508,6 +548,7 @@ seek.addEventListener('input', () => {
   media.currentTime = Number(seek.value);
 });
 retimeButton.addEventListener('click', () => {
+  if (!window.confirm(`Clear the timing of all ${lines.length} lines and time them again?`)) return;
   lines = lines.map((line) => ({ text: line.text, start: null }));
   save();
   media.pause();
@@ -522,6 +563,8 @@ newSongButton.addEventListener('click', () => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== ' ' || event.repeat) return;
+  // In the setup view Space keeps its normal meaning (press a focused button, scroll the page).
+  if (syncView.hidden && singView.hidden) return;
   const target = event.target;
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) {
     if (target !== seek) return;
@@ -530,7 +573,7 @@ document.addEventListener('keydown', (event) => {
   if (target instanceof HTMLButtonElement) target.blur();
   if (!syncView.hidden) {
     tap();
-  } else if (!singView.hidden) {
+  } else {
     if (media.paused) void media.play();
     else media.pause();
   }

@@ -1,4 +1,4 @@
-// Speech to text in the browser: Whisper (tiny, multilingual) through transformers.js. The model is downloaded once
+// Speech to text in the browser: Whisper (medium, multilingual) through transformers.js. The model is downloaded once
 // from the Hugging Face hub and cached by the browser. The song is read from the local file and never uploaded.
 import { pipeline } from '@huggingface/transformers';
 
@@ -7,7 +7,7 @@ export type Segment = { text: string; start: number };
 type Chunk = { text: string; timestamp: [number, number | null] };
 type Recognizer = (audio: Float32Array, options: Record<string, unknown>) => Promise<{ text: string; chunks?: Chunk[] }>;
 
-const MODEL = 'onnx-community/whisper-small';
+const MODEL = 'onnx-community/whisper-medium-ONNX';
 
 let recognizer: Promise<Recognizer> | null = null;
 
@@ -61,16 +61,26 @@ export const transcribe = async (
   onProgress: (percent: number, file: string) => void,
 ): Promise<Segment[]> => {
   const asr = await loadRecognizer(onProgress);
-  onStatus('Listening to the song. This can take a while for a long song.');
-  const result = await asr(audio, {
-    return_timestamps: true,
-    chunk_length_s: 30,
-    stride_length_s: 5,
-  });
-  const chunks = result.chunks ?? [];
-  const segments = chunks
-    .map((chunk) => ({ text: chunk.text.trim(), start: chunk.timestamp[0] ?? 0 }))
-    .filter((segment) => segment.text !== '' && !isNoise(segment.text));
+  // The song is worked through in 30-second windows, so the status can show the lines as they are recognised.
+  const rate = 16000;
+  const window = 30 * rate;
+  const windows = Math.max(1, Math.ceil(audio.length / window));
+  const collected: Segment[] = [];
+  onStatus('Listening to the song. Starting...');
+  for (let i = 0; i < windows; i++) {
+    const offset = i * window;
+    const slice = audio.subarray(offset, Math.min(audio.length, offset + window));
+    const result = await asr(slice, { return_timestamps: true });
+    for (const chunk of result.chunks ?? []) {
+      const text = chunk.text.trim();
+      if (text === '' || isNoise(text)) continue;
+      collected.push({ text, start: offset / rate + (chunk.timestamp[0] ?? 0) });
+    }
+    const latest = collected.slice(-3).map((segment) => segment.text).join(' / ');
+    const percent = Math.round(((i + 1) / windows) * 100);
+    onStatus(`Listening: ${percent}% of the song. Latest: ${latest || '(no words yet)'}`);
+  }
+  const segments = collected;
   // Whisper repeats a phrase when it runs out of real words; keep only the first of a run of identical lines.
   return segments.filter((segment, i) => i === 0 || segment.text !== segments[i - 1]?.text);
 };
