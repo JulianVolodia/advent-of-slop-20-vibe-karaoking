@@ -59,9 +59,11 @@ export const onMusicStage = (fn: (text: string) => void): void => {
   stage = fn;
 };
 
-// Lets the browser paint before the next heavy step, so the page log and the progress bar keep moving.
-const yieldToPaint = (): Promise<void> =>
-  new Promise((resolve) => requestAnimationFrame(() => window.setTimeout(resolve, 0)));
+// Lets the event loop run between heavy steps, so messages to the page keep flowing (the engine runs in a worker).
+const yieldToPaint = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+// Frees the engine's sessions. Called inside the music worker, which is where the engine lives.
+export const unloadMusicEngine = (): Promise<void> => musicLoader.unload();
 
 // The music engine has its own loader: built once from the cached weights, freed on its own, and it shares no state
 // with the speech or language models. Creating the sessions is the heavy step, so the engine is kept until unloaded.

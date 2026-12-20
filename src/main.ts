@@ -2,7 +2,8 @@
 // Everything runs in this browser. The song is read from a local file and never uploaded anywhere.
 
 import { finishVerseInWorker, loadModelInWorker, transcribeInWorker } from './worker-client';
-import { clearOnnxModel, downloadOnnxModel, generateOnnxMusic, ONNX_CACHE_NAME, ONNX_REPO, onMusicStage, onnxModelStored } from './music-onnx';
+import { clearOnnxModel, downloadOnnxModel, ONNX_CACHE_NAME, ONNX_REPO, onnxModelStored } from './music-onnx';
+import { generateMusicInWorker, unloadMusicInWorker } from './music-client';
 import { verifyCachedRepo, type VerifyResult } from './verify';
 import { buildMelody, renderMelody } from './melody';
 
@@ -592,7 +593,8 @@ onnxDownload.addEventListener('click', () => {
 onnxClear.addEventListener('click', () => {
   if (!window.confirm('Remove the downloaded music model? It is about 640 MB and downloads again when needed.')) return;
   onnxClear.disabled = true;
-  clearOnnxModel()
+  unloadMusicInWorker()
+    .then(() => clearOnnxModel())
     .catch((error: unknown) => {
       onnxState.textContent = `Could not remove it: ${error instanceof Error ? error.message : String(error)}`;
     })
@@ -602,9 +604,6 @@ onnxClear.addEventListener('click', () => {
 });
 
 void refreshOnnxState();
-
-// Each stage of the music engine (loading, steps, decoding) goes to the activity log under the player.
-onMusicStage(logActivity);
 
 // The clip is made in this browser and loads into the player like a file picked from the disk.
 musicGenerate.addEventListener('click', () => {
@@ -616,8 +615,9 @@ musicGenerate.addEventListener('click', () => {
   const seconds = Math.min(120, Math.max(5, Number(musicSeconds.value) || 30));
   busy(true);
   say(`Generating ${seconds} s of music. The first clip takes longer, while the model loads.`);
-  generateOnnxMusic(prompt, seconds, (step, total) => {
-    showProgress((step / total) * 100, `Music: step ${step} of ${total}`);
+  generateMusicInWorker(prompt, seconds, {
+    stage: logActivity,
+    step: (step, total) => showProgress((step / total) * 100, `Music: step ${step} of ${total}`),
   })
     .then((blob) => {
       loadSong(new File([blob], 'Generated music.wav', { type: 'audio/wav' }));
