@@ -235,6 +235,37 @@ transcribeButton.addEventListener('click', () => {
     });
 });
 
+// Adds the next lines of the lyrics written by a small language model. They go after the text in the box, and any
+// timing saved for the old text stops matching, so the lyrics are timed again from the start.
+const finishVerseButton = $<HTMLButtonElement>('#finish-verse');
+
+finishVerseButton.addEventListener('click', () => {
+  const current = lyricsInput.value.trim();
+  if (current === '') {
+    say('Paste or transcribe some lyrics first.');
+    return;
+  }
+  finishVerseButton.disabled = true;
+  say('Starting the language model...');
+  // The language library is loaded only when it is first needed.
+  void import('./lyrics')
+    .then(({ finishVerse }) => finishVerse(current, say))
+    .then((added) => {
+      if (added.length === 0) {
+        say('No new lines came out. Try again.');
+        return;
+      }
+      lyricsInput.value = `${current}\n\n${added.join('\n')}`;
+      say(`Added ${added.length} lines. Check them, then press Time the lyrics.`);
+    })
+    .catch((error: unknown) => {
+      say(`Finishing the verse failed: ${error instanceof Error ? error.message : String(error)}`);
+    })
+    .finally(() => {
+      finishVerseButton.disabled = false;
+    });
+});
+
 const tap = (): void => {
   const index = firstUntimed();
   const line = lines[index];
