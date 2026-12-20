@@ -282,9 +282,16 @@
       button:focus-visible,
       input:focus-visible,
       textarea:focus-visible,
-      video:focus-visible {
+      select:focus-visible,
+      video:focus-visible,
+      a:focus-visible,
+      summary:focus-visible {
         outline: 3px solid var(--gold);
         outline-offset: 2px;
+      }
+      /* Keyboard users get the ring; mouse clicks do not leave one behind. */
+      :focus:not(:focus-visible) {
+        outline: none;
       }
       .row {
         display: flex;
@@ -466,6 +473,10 @@
         .model-row > button {
           justify-content: center;
         }
+        /* Touch-friendly targets on narrow screens. */
+        button {
+          min-height: 2.6rem;
+        }
         .lines {
           max-height: 50vh;
         }
@@ -505,6 +516,7 @@
         main > * {
           grid-column: 2;
           min-width: 0;
+          margin-bottom: 0;
         }
         main > #side {
           grid-column: 1;
@@ -513,7 +525,7 @@
           top: 13rem;
         }
         .model-row > button:not([hidden]) { min-width: 9.5rem; text-align: center; }
-        .activity { margin-top: 1rem; font-size: 0.85rem; max-height: 14rem; overflow-y: auto; }
+        .activity { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 0.85rem; line-height: 1.45; max-height: 14rem; overflow-y: auto; }
         .activity p { margin: 0.2rem 0; }
         .cpu { display: flex; align-items: center; gap: 0.6rem; margin-top: 1rem; font-size: 0.85rem; }
         .cpu[hidden] { display: none; }
@@ -566,6 +578,20 @@
       #media::-webkit-media-controls-current-time-display,
       #media::-webkit-media-controls-time-remaining-display { color: #ffd27a; }
       #media::-webkit-media-controls-timeline { accent-color: #ffd27a; }
+
+      /* Model downloads: the progress meter and status line span the full row, in the same palette as the progress bar. */
+      #onnx-progress {
+        flex: 1 1 100%;
+        width: 100%;
+        height: 0.5rem;
+        accent-color: var(--hot);
+        border-radius: 999px;
+      }
+      .model-row > .hint {
+        flex: 1 1 100%;
+        margin: 0;
+        font-size: 0.85rem;
+      }
     </style>
     <script type="module" src="./src/badge.ts"></script>
     <script type="module" src="./src/main.ts"></script>
