@@ -7,7 +7,7 @@ export type ModelName = 'speech' | 'language';
 
 export type Request =
   | { id: number; kind: 'transcribe'; audio: Float32Array }
-  | { id: number; kind: 'verse'; lyrics: string }
+  | { id: number; kind: 'verse'; lyrics: string; brief?: string }
   | { id: number; kind: 'load'; model: ModelName };
 
 export type Reply =
@@ -50,7 +50,7 @@ self.onmessage = (event: MessageEvent<Request>): void => {
   }
 
   keepOnly('language')
-    .then(() => finishVerse(request.lyrics, onStatus, (text) => post({ id: request.id, type: 'partial', text })))
+    .then(() => finishVerse(request.lyrics, onStatus, (text) => post({ id: request.id, type: 'partial', text }), request.brief ?? ''))
     .then((lines) => post({ id: request.id, type: 'lines', lines }))
     .catch((error: unknown) => post({ id: request.id, type: 'error', message: messageOf(error) }));
 };

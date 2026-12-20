@@ -5,7 +5,6 @@ import { finishVerseInWorker, loadModelInWorker, transcribeInWorker } from './wo
 import { clearOnnxModel, downloadOnnxModel, ONNX_CACHE_NAME, ONNX_REPO, onnxModelStored } from './music-onnx';
 import { generateMusicInWorker, unloadMusicInWorker } from './music-client';
 import { verifyCachedRepo, type VerifyResult } from './verify';
-import { buildMelody, renderMelody } from './melody';
 
 type Line = { text: string; start: number | null };
 type Saved = { lyrics: string; starts: (number | null)[] };
@@ -131,7 +130,7 @@ let musicReady = false;
 let working = false;
 const busy = (on: boolean): void => {
   working = on;
-  for (const button of [transcribeButton, finishVerseButton, melodyButton, toSyncButton, stableButton, sampleButton]) {
+  for (const button of [transcribeButton, finishVerseButton, lyricsFromPromptButton, toSyncButton, stableButton, sampleButton]) {
     button.disabled = on;
   }
   musicGenerate.disabled = on || !musicReady;
@@ -261,7 +260,7 @@ toSyncButton.addEventListener('click', () => {
   }
   const parsed = parseLyrics(lyricsInput.value);
   if (parsed.length === 0) {
-    say('Add the lyrics first (step 2): paste them, transcribe the song or make a melody.');
+    say('Add the lyrics first (step 2): paste them, transcribe the song or write them from the prompt.');
     return;
   }
   const saved = load();
@@ -310,39 +309,6 @@ transcribeButton.addEventListener('click', () => {
     });
 });
 
-// ---- Melody: one note per syllable, rendered to a WAV and loaded as the song, with the line starts saved ----
-
-const melodyButton = $<HTMLButtonElement>('#melody');
-
-melodyButton.addEventListener('click', () => {
-  const rawLines = lyricsInput.value.split('\n').map((line) => line.trim());
-  if (rawLines.every((line) => line === '')) {
-    say('Paste the lyrics first.');
-    return;
-  }
-  const melody = buildMelody(rawLines);
-  busy(true);
-  say('Rendering the melody. It becomes the loaded song, replacing the current one.');
-  renderMelody(melody)
-    .then((blob) => {
-      loadSong(new File([blob], 'Melody.wav', { type: 'audio/wav' }));
-      const text = rawLines.filter((line) => line !== '').join('\n');
-      lyricsInput.value = text;
-      const saved: Saved = { lyrics: text, starts: melody.starts };
-      try {
-        localStorage.setItem(songKey, JSON.stringify(saved));
-      } catch {
-        // Storage is full or turned off: the timing lasts only until the page is reloaded.
-      }
-      say('Melody ready. Press Time the lyrics: every line already has its start. Then Done, sing.');
-    })
-    .catch((error: unknown) => {
-      say(`The melody did not render: ${error instanceof Error ? error.message : String(error)}`);
-    })
-    .finally(() => {
-      busy(false);
-    });
-});
 
 // ---- Models: download in advance, with a progress bar, and delete what is stored ----
 
@@ -697,6 +663,44 @@ refreshMusicState();
 // Adds the next lines of the lyrics written by a small language model. They go after the text in the box, and any
 // timing saved for the old text stops matching, so the lyrics are timed again from the start.
 const finishVerseButton = $<HTMLButtonElement>('#finish-verse');
+
+const lyricsFromPromptButton = $<HTMLButtonElement>('#lyrics-from-prompt');
+
+// Writes a whole song from the music prompt: the lyrics box fills in as the language model writes them.
+lyricsFromPromptButton.addEventListener('click', () => {
+  const brief = musicPrompt.value.trim();
+  if (brief === '') {
+    say('Write a music prompt first: the lyrics are written from it.');
+    return;
+  }
+  busy(true);
+  cpuStart('Writing the lyrics');
+  say('Starting the language model. The first run downloads it (about 800 MB).');
+  void finishVerseInWorker(
+    '',
+    say,
+    (written) => {
+      lyricsInput.value = written;
+      lyricsInput.scrollTop = lyricsInput.scrollHeight;
+    },
+    brief,
+  )
+    .then((lines) => {
+      if (lines.length === 0) {
+        say('No lyrics came out. Try again.');
+        return;
+      }
+      lyricsInput.value = lines.join('\n');
+      say(`Wrote ${lines.length} lines from the prompt. Check them, then press Time the lyrics.`);
+    })
+    .catch((error: unknown) => {
+      say(`Writing the lyrics failed: ${error instanceof Error ? error.message : String(error)}`);
+    })
+    .finally(() => {
+      busy(false);
+      cpuStop();
+    });
+});
 
 finishVerseButton.addEventListener('click', () => {
   const current = lyricsInput.value.trim();

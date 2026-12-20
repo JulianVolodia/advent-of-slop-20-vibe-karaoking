@@ -88,9 +88,10 @@ export const finishVerseInWorker = async (
   lyrics: string,
   status: (text: string) => void,
   partial: (text: string) => void,
+  brief = '',
 ): Promise<string[]> => {
   const reply = await send(
-    { kind: 'verse', lyrics },
+    { kind: 'verse', lyrics, brief },
     { status, partial, progress: (percent) => status(`Loading the language model: ${Math.round(percent)}%`) },
   );
   if (reply.type !== 'lines') throw new Error('Unexpected reply from the worker');

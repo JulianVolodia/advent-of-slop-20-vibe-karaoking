@@ -45,10 +45,12 @@ export const cleanLines = (text: string): string[] =>
 
 // Returns the next few lines that continue the lyrics given. Lines that repeat the input are dropped.
 // While the model writes, onPartial gets the raw text so far, token by token, so the caller can show it at once.
+// With a brief (the music prompt), it writes a whole song from it instead of continuing the lyrics given.
 export const finishVerse = async (
   lyrics: string,
   onStatus: (text: string) => void,
   onPartial: (text: string) => void,
+  brief = '',
 ): Promise<string[]> => {
   const model = await loadGenerator((percent) => onStatus(`Loading the language model: ${Math.round(percent)}%`));
   onStatus('Writing the next lines...');
@@ -70,11 +72,14 @@ export const finishVerse = async (
     },
     {
       role: 'user',
-      content: `Here are the lyrics so far:\n\n${lyrics}\n\nWrite the next 4 lines that finish the last verse, in the same style and rhyme.`,
+      content:
+        brief === ''
+          ? `Here are the lyrics so far:\n\n${lyrics}\n\nWrite the next 4 lines that finish the last verse, in the same style and rhyme.`
+          : `Write the lyrics of a song for this brief: ${brief}\n\nTwo verses of four lines and a chorus of four lines, rhyming, in the same mood as the brief. Keep the lines short enough to sing.`,
     },
   ];
   const output = await model(messages, {
-    max_new_tokens: 120,
+    max_new_tokens: brief === '' ? 120 : 260,
     do_sample: true,
     temperature: 0.8,
     top_p: 0.9,
