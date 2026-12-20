@@ -230,7 +230,7 @@ let musicReady = false;
 let working = false;
 const busy = (on: boolean): void => {
   working = on;
-  for (const button of [transcribeButton, finishVerseButton, lyricsFromPromptButton, toSyncButton, stableButton, jingleButton]) {
+  for (const button of [transcribeButton, finishVerseButton, lyricsFromPromptButton, toSyncButton, jingleButton]) {
     button.disabled = on;
   }
   musicGenerate.disabled = on || !musicReady;
@@ -297,28 +297,6 @@ const loadSong = (file: File): void => {
 fileInput.addEventListener('change', () => {
   const file = fileInput.files?.[0];
   if (file !== undefined) loadSong(file);
-});
-
-// The sample song ships with the page, so it loads like a file picked from the computer.
-// The Stable Audio clip ships with the page too: an instrumental made locally with Stable Audio 3 Small.
-const stableButton = $<HTMLButtonElement>('#load-stable');
-stableButton.addEventListener('click', () => {
-  stableButton.disabled = true;
-  say('Loading the Stable Audio clip...');
-  fetch('./christmas-small.wav')
-    .then((response) => {
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return response.blob();
-    })
-    .then((blob) => {
-      loadSong(new File([blob], 'Stable Audio clip.wav', { type: 'audio/wav' }));
-    })
-    .catch((error: unknown) => {
-      say(`The clip did not load: ${error instanceof Error ? error.message : String(error)}. Try again, or choose a file.`);
-    })
-    .finally(() => {
-      stableButton.disabled = false;
-    });
 });
 
 // Points at "Transcribe the song" after a song is loaded: the button pulses until it is pressed, and the message says why.
