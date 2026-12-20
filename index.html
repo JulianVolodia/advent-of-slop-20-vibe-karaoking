@@ -679,6 +679,16 @@
         line-height: 1.5;
         color: var(--muted);
       }
+      .browser-note {
+        margin: 0 0 1rem;
+        padding: 0.7rem 0.9rem;
+        border: 1px solid var(--hot);
+        border-radius: var(--radius);
+        background: rgba(255, 79, 154, 0.12);
+        color: var(--ink);
+        font-weight: 700;
+        text-align: left;
+      }
       .machine {
         display: flex;
         flex-wrap: wrap;
@@ -1064,7 +1074,10 @@
           </div>
           <div class="console" aria-label="This computer">
             <div class="console-bar"><i></i><i></i><i></i><span>THIS COMPUTER</span></div>
-            <div id="machine" class="machine" aria-live="polite"></div>
+            <p id="browser-note" class="browser-note" role="alert" hidden>
+            Safari: this will not work. The page is tested in Chrome and Firefox only. Please open it there.
+          </p>
+          <div id="machine" class="machine" aria-live="polite"></div>
             <p id="machine-note" class="hint console-note"></p>
           </div>
           <div class="path-cards">

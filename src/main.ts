@@ -497,6 +497,13 @@ const showMachine = async (): Promise<void> => {
 };
 void showMachine();
 
+// Safari (and the iOS browsers, which all use its engine) is not tested, so the page says so plainly at the top.
+const isSafari = (): boolean => {
+  const ua = navigator.userAgent;
+  return /Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Android/.test(ua);
+};
+if (isSafari()) $<HTMLElement>('#browser-note').hidden = false;
+
 // ---- Models: download in advance, with a progress bar, and delete what is stored ----
 
 const progressBox = $<HTMLElement>('#progress');
