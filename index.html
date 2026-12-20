@@ -495,24 +495,24 @@
       }
       /* Wide screens: the player floats in a column on the left of the main content and stays in view while scrolling. */
       @media (min-width: 900px) {
-        main:has(#player:not([hidden])) {
+        main {
           max-width: 92rem;
           display: grid;
           grid-template-columns: 17rem minmax(0, 1fr);
           gap: 1.5rem;
           align-items: start;
         }
-        main:has(#player:not([hidden])) > * {
+        main > * {
           grid-column: 2;
           min-width: 0;
         }
-        main:has(#player:not([hidden])) > #player {
+        main > #player {
           grid-column: 1;
           grid-row: 1 / span 40;
           position: sticky;
           top: 13rem;
         }
-        main:has(#player:not([hidden])) #media {
+        #player #media {
           width: 100%;
         }
       }
