@@ -538,6 +538,34 @@
       .model-row button[data-state="verified"].armed .clear-text { display: inline; }
       .model-row button[data-state="verified"]:hover,
       .model-row button[data-state="verified"].armed { background: #e53935; border-color: #e53935; color: #fff; }
+      /* Custom scrollbars everywhere: pink to gold on a dark track (Firefox, and Chrome 121+ through scrollbar-color). */
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: #f06292 #120a24;
+      }
+      ::-webkit-scrollbar { width: 10px; height: 10px; }
+      ::-webkit-scrollbar-track { background: #120a24; }
+      ::-webkit-scrollbar-thumb {
+        background: linear-gradient(180deg, #f06292, #ffd27a);
+        border-radius: 8px;
+        border: 2px solid #120a24;
+      }
+      ::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #ff7aa8, #fff0a8); }
+      ::-webkit-scrollbar-corner { background: #120a24; }
+
+      /* Player colours: a gradient frame and a dark violet control bar. Native controls can only be tinted. */
+      .player {
+        border: 2px solid transparent;
+        border-radius: 16px;
+        padding: 8px;
+        background: linear-gradient(#150a2a, #150a2a) padding-box, linear-gradient(135deg, #f06292, #ffd27a) border-box;
+        box-shadow: 0 0 28px rgba(240, 98, 146, 0.35);
+      }
+      #media { border-radius: 10px; background: #0b0517; accent-color: #f06292; }
+      #media::-webkit-media-controls-panel { background: linear-gradient(90deg, #3b0764, #831843); }
+      #media::-webkit-media-controls-current-time-display,
+      #media::-webkit-media-controls-time-remaining-display { color: #ffd27a; }
+      #media::-webkit-media-controls-timeline { accent-color: #ffd27a; }
     </style>
     <script type="module" src="./src/badge.ts"></script>
     <script type="module" src="./src/main.ts"></script>
