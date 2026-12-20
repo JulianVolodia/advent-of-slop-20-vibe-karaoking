@@ -472,7 +472,7 @@ const refreshModelButtons = async (): Promise<void> => {
       markDownloaded(button, false);
       continue;
     }
-    button.textContent = 'Verifying';
+    button.textContent = 'Checking...';
     const result = await verifyCachedRepo('transformers-cache', MODEL_REPOS[model], REQUIRED_FILES[model]);
     markDownloaded(button, result.ok);
   }
@@ -535,7 +535,7 @@ const refreshOnnxState = async (): Promise<void> => {
     musicGenerate.disabled = true;
     return;
   }
-  onnxDownload.textContent = 'Verifying';
+  onnxDownload.textContent = 'Checking...';
   const result = await verifyCachedRepo(ONNX_CACHE_NAME, ONNX_REPO, MUSIC_REQUIRED_FILES);
   markDownloaded(onnxDownload, result.ok, MUSIC_IDLE);
   if (!result.ok) showProgress(0, `Music model not verified: ${result.problems.slice(0, 2).join('; ')}`);
