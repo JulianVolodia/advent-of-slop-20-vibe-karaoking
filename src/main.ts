@@ -93,9 +93,8 @@ const load = (): Saved | null => {
 
 // ---- Song ----
 
-fileInput.addEventListener('change', () => {
-  const file = fileInput.files?.[0];
-  if (file === undefined) return;
+// Loads a song file into the player and restores any timing saved for it. Used by the file picker and the sample.
+const loadSong = (file: File): void => {
   if (objectUrl !== null) URL.revokeObjectURL(objectUrl);
   objectUrl = URL.createObjectURL(file);
   media.src = objectUrl;
@@ -109,6 +108,32 @@ fileInput.addEventListener('change', () => {
   } else {
     say('');
   }
+};
+
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files?.[0];
+  if (file !== undefined) loadSong(file);
+});
+
+// The sample song ships with the page, so it loads like a file picked from the computer.
+const sampleButton = $<HTMLButtonElement>('#load-sample');
+sampleButton.addEventListener('click', () => {
+  sampleButton.disabled = true;
+  say('Loading the sample song...');
+  fetch('./sample-song.mp3')
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.blob();
+    })
+    .then((blob) => {
+      loadSong(new File([blob], 'Jingle Bells, Jungle Ropes.mp3', { type: 'audio/mpeg' }));
+    })
+    .catch((error: unknown) => {
+      say(`The sample did not load: ${error instanceof Error ? error.message : String(error)}`);
+    })
+    .finally(() => {
+      sampleButton.disabled = false;
+    });
 });
 
 media.addEventListener('loadedmetadata', () => {
