@@ -384,7 +384,15 @@ const transcribeButton = $<HTMLButtonElement>('#transcribe');
 transcribeButton.addEventListener('click', () => transcribeButton.classList.remove('suggested'));
 
 transcribeButton.addEventListener('click', () => {
-  if (!modelAllowed('speech')) return;
+  if (!modelAllowed('speech')) {
+    // Transcribing needs the speech model: point at its button in Models instead of starting a download.
+    const speechButton = document.querySelector<HTMLButtonElement>('button[data-model="speech"]');
+    speechButton?.classList.add('suggested');
+    speechButton?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => speechButton?.classList.remove('suggested'), 6000);
+    say('Transcribing needs the Speech model: press Accept, then Download, in Models.');
+    return;
+  }
   if (currentFile === null || songKey === '') {
     say(needSongText());
     return;
