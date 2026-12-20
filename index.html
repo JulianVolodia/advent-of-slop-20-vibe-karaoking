@@ -30,25 +30,31 @@
       /* "Under construction" tape across the top-left corner. Decoration only: it never catches a click. */
       .tape {
         position: fixed;
-        top: 3.4rem;
-        left: -2rem;
+        top: 4.15rem;
+        left: -1.8rem;
         z-index: 2147483646;
-        width: 12rem;
-        padding: 0.3rem 0;
+        width: 14rem;
+        padding: 0.35rem 0;
         text-align: center;
         transform: rotate(-45deg);
         pointer-events: none;
         background: repeating-linear-gradient(-45deg, #ffd300 0 10px, #111 10px 20px);
         color: #111;
-        font: 900 0.7rem/1 system-ui, sans-serif;
-        letter-spacing: 0.08em;
+        font: 900 0.7rem/1.15 system-ui, sans-serif;
+        letter-spacing: 0.04em;
         text-transform: uppercase;
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
       }
       .tape span {
-        display: inline-block;
+        display: block;
+        white-space: nowrap;
         padding: 0.15rem 0.5rem;
         background: #ffd300;
+      }
+      .tape a {
+        color: #111;
+        pointer-events: auto;
+        text-decoration: underline;
       }
       body {
         margin: 0;
@@ -246,7 +252,7 @@
   <body>
     <!-- day: the day of December this was made for, 1 to 24. name: the title of that day. -->
     <advent-badge day="20" name="Vibe karaoking"></advent-badge>
-    <div class="tape" aria-hidden="true"><span>Under construction</span></div>
+    <div class="tape"><span>Under construction<br /><a href="https://www.linkedin.com/in/julianvolodia/" target="_blank" rel="noopener">write to me on LinkedIn</a></span></div>
     <main id="app">
       <h1>Vibe <span>karaoking</span></h1>
 
