@@ -351,16 +351,60 @@ const accepted: Record<string, boolean> = {};
 
 const markDownloaded = (button: HTMLButtonElement, done: boolean, idle = 'Download'): void => {
   const model = button.dataset.model ?? '';
-  button.textContent = done ? 'Verified' : idle;
-  button.disabled = done || !accepted[model];
+  button.dataset.state = done ? 'verified' : 'idle';
+  button.classList.remove('armed');
+  // Verified shows two labels: the hover or long press swaps them, and the clear control is used from the button.
+  if (done) {
+    button.innerHTML = '<span class="verified-text">Verified</span><span class="clear-text">Clear</span>';
+  } else {
+    button.textContent = idle;
+  }
+  button.disabled = !done && !accepted[model];
   const accept = document.querySelector<HTMLButtonElement>(`[data-accept="${model}"]`);
   if (accept) {
     accept.hidden = done;
     accept.disabled = accepted[model] === true;
     accept.textContent = accepted[model] === true ? 'Accepted' : 'Accept';
   }
+  // The separate Clear buttons stay hidden; the verified button does their job.
   const clear = document.querySelector<HTMLButtonElement>(`[data-clear-model="${model}"]`);
-  if (clear) clear.hidden = !done;
+  if (clear) clear.hidden = true;
+};
+
+// A verified model's button clears it. A click that ends a long press only shows Clear, so it is ignored once.
+const ignoreNextClick = new WeakSet<HTMLButtonElement>();
+
+const handleVerifiedClick = (button: HTMLButtonElement): boolean => {
+  if (button.dataset.state !== 'verified') return false;
+  if (ignoreNextClick.delete(button)) return true;
+  const model = button.dataset.model ?? '';
+  const clear = model === 'music' ? onnxClear : document.querySelector<HTMLButtonElement>(`button[data-clear-model="${model}"]`);
+  clear?.click();
+  return true;
+};
+
+// A long press (0.5 s) on a verified model turns it red and shows Clear, for touch screens without hover.
+const armLongPress = (button: HTMLButtonElement): void => {
+  let timer = 0;
+  button.addEventListener('pointerdown', () => {
+    ignoreNextClick.delete(button);
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      if (button.dataset.state !== 'verified') return;
+      button.classList.add('armed');
+      ignoreNextClick.add(button);
+    }, 500);
+  });
+  button.addEventListener('pointerup', () => window.clearTimeout(timer));
+  button.addEventListener('pointercancel', () => window.clearTimeout(timer));
+  button.addEventListener('pointerleave', (event) => {
+    window.clearTimeout(timer);
+    if (event.pointerType === 'mouse') button.classList.remove('armed');
+  });
+  // Tapping anywhere else drops the long-press state.
+  document.addEventListener('pointerdown', (event) => {
+    if (!button.contains(event.target as Node)) button.classList.remove('armed');
+  });
 };
 
 // The page opened on Accept: the licence of the model that will be downloaded.
@@ -431,7 +475,9 @@ const refreshModelButtons = async (): Promise<void> => {
 };
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-model]')) {
+  armLongPress(button);
   button.addEventListener('click', () => {
+    if (handleVerifiedClick(button)) return;
     const model = button.dataset.model === 'language' ? 'language' : 'speech';
     const name = model === 'language' ? 'Language model' : 'Speech model';
     void runDownload(
@@ -473,7 +519,7 @@ const MUSIC_IDLE = 'Download';
 // The music model is Downloaded & Verified only when its files are stored and their hashes match Hugging Face.
 const refreshOnnxState = async (): Promise<void> => {
   const stored = await onnxModelStored();
-  onnxClear.hidden = !stored;
+  onnxClear.hidden = true;
   onnxClear.disabled = !stored;
   if (!stored) {
     markDownloaded(onnxDownload, false, MUSIC_IDLE);
@@ -489,7 +535,9 @@ const refreshOnnxState = async (): Promise<void> => {
   musicGenerate.disabled = !result.ok;
 };
 
+armLongPress(onnxDownload);
 onnxDownload.addEventListener('click', () => {
+  if (handleVerifiedClick(onnxDownload)) return;
   if (!accepted.music) return;
   void runDownload(
     'Music model',

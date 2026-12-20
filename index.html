@@ -516,6 +516,15 @@
           width: 100%;
         }
       }
+      /* A verified model: green; hover or a long press turns it red and shows Clear. */
+      .clear-text { display: none; }
+      .model-row button[data-state="verified"] { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+      .model-row button[data-state="verified"]:hover .verified-text,
+      .model-row button[data-state="verified"].armed .verified-text { display: none; }
+      .model-row button[data-state="verified"]:hover .clear-text,
+      .model-row button[data-state="verified"].armed .clear-text { display: inline; }
+      .model-row button[data-state="verified"]:hover,
+      .model-row button[data-state="verified"].armed { background: #c62828; border-color: #c62828; color: #fff; }
     </style>
     <script type="module" src="./src/badge.ts"></script>
     <script type="module" src="./src/main.ts"></script>
