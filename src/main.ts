@@ -360,7 +360,8 @@ const markDownloaded = (button: HTMLButtonElement, done: boolean, idle = 'Downlo
     // One button walks through Accept, Download, Downloaded, Verifying and Verified.
     button.textContent = accepted[model] ? idle : 'Accept';
   }
-  button.disabled = done;
+  // Enabled in every resting state: Accept, Download, or Verified (a click on Verified clears the model).
+  button.disabled = false;
   const accept = document.querySelector<HTMLButtonElement>(`[data-accept="${model}"]`);
   if (accept) {
     accept.hidden = done;
@@ -473,6 +474,7 @@ const refreshModelButtons = async (): Promise<void> => {
       continue;
     }
     button.textContent = 'Checking...';
+    button.disabled = true;
     const result = await verifyCachedRepo('transformers-cache', MODEL_REPOS[model], REQUIRED_FILES[model]);
     markDownloaded(button, result.ok);
   }
@@ -536,6 +538,7 @@ const refreshOnnxState = async (): Promise<void> => {
     return;
   }
   onnxDownload.textContent = 'Checking...';
+  onnxDownload.disabled = true;
   const result = await verifyCachedRepo(ONNX_CACHE_NAME, ONNX_REPO, MUSIC_REQUIRED_FILES);
   markDownloaded(onnxDownload, result.ok, MUSIC_IDLE);
   if (!result.ok) showProgress(0, `Music model not verified: ${result.problems.slice(0, 2).join('; ')}`);
