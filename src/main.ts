@@ -419,6 +419,14 @@ const onnxProgress = $<HTMLProgressElement>('#onnx-progress');
 
 const MUSIC_IDLE = 'Download the music model';
 
+// Once the model is verified, the consent and download controls are hidden; only the status and Delete remain.
+const showMusicDownloadControls = (visible: boolean): void => {
+  const consentRow = onnxConsent.closest('label');
+  if (consentRow) consentRow.hidden = !visible;
+  onnxDownload.hidden = !visible;
+  if (!visible) onnxProgress.hidden = true;
+};
+
 // The music model is Downloaded only when its files are stored and their hashes match Hugging Face.
 const refreshOnnxState = async (): Promise<void> => {
   const stored = await onnxModelStored();
@@ -428,14 +436,16 @@ const refreshOnnxState = async (): Promise<void> => {
     markDownloaded(onnxDownload, false, MUSIC_IDLE);
     onnxDownload.disabled = !onnxConsent.checked;
     musicReady = false;
+    showMusicDownloadControls(true);
     musicGenerate.disabled = true;
     return;
   }
   onnxState.textContent = 'checking the file hashes...';
   const result = await verifyCachedRepo(ONNX_CACHE_NAME, ONNX_REPO, MUSIC_REQUIRED_FILES);
   markDownloaded(onnxDownload, result.ok, MUSIC_IDLE);
-  onnxState.textContent = result.ok ? 'downloaded and verified' : `not verified: ${result.problems.slice(0, 2).join('; ')}`;
+  onnxState.textContent = result.ok ? 'Downloaded' : `not verified: ${result.problems.slice(0, 2).join('; ')}`;
   musicReady = result.ok;
+  showMusicDownloadControls(!result.ok);
   musicGenerate.disabled = !result.ok;
 };
 
