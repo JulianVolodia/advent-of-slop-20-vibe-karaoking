@@ -39,6 +39,11 @@ const seek = $<HTMLInputElement>('#seek');
 const clock = $<HTMLElement>('#clock');
 const retimeButton = $<HTMLButtonElement>('#retime');
 const newSongButton = $<HTMLButtonElement>('#new-song');
+const landingView = $<HTMLElement>('#landing');
+const pathView = $<HTMLElement>('#path-screen');
+const pathTitle = $<HTMLElement>('#path-title');
+const backButton = $<HTMLButtonElement>('#back-to-paths');
+const songTopic = $<HTMLInputElement>('#song-topic');
 
 let lines: Line[] = [];
 let songKey = '';
@@ -50,11 +55,111 @@ let raf = 0;
 
 const views: Record<View, HTMLElement> = { setup: setupView, sync: syncView, sing: singView };
 
-const show = (view: View): void => {
-  for (const [name, el] of Object.entries(views)) el.hidden = name !== view;
-  if (view === 'sync') renderSync();
-  if (view === 'sing') renderSing();
+// ---- Screens: the landing (three path cards), then one screen per path ----
+// The chosen path is kept while the sync and sing views are open, so Back from them lands on the same path screen.
+type PathId = 'own' | 'sample' | 'generated';
+const PATH_TITLES: Record<PathId, string> = {
+  own: 'My song + my lyrics',
+  sample: 'Sample song + my lyrics',
+  generated: 'Generated music, then lyrics',
 };
+const START_TEXT: Record<PathId, string> = {
+  own: 'Start with step 1: choose a song.',
+  sample: 'Start with step 1: load the sample song.',
+  generated: 'Start with step 1: write the music style.',
+};
+// The step numbers on each path; the elements with data-step show these.
+const STEP_NUMBERS: Record<PathId, Record<string, number>> = {
+  own: { file: 1, lyrics: 2, time: 3 },
+  sample: { sample: 1, lyrics: 2, time: 3 },
+  generated: { style: 1, topic: 2, lyrics: 3, generate: 4, time: 5 },
+};
+let path: PathId | null = null;
+
+const needSongText = (): string =>
+  path === 'generated'
+    ? `Generate the music first (step ${STEP_NUMBERS.generated.generate ?? 4}).`
+    : path === 'sample'
+      ? `Load the sample song first (step ${STEP_NUMBERS.sample.sample ?? 1}).`
+      : 'Choose a song first (step 1): pick a file, or load the Stable Audio clip.';
+
+// Shows the landing (path null) or the chosen path's screen, and only the elements (data-paths) that belong to it.
+const renderScreen = (): void => {
+  const current = path;
+  document.body.dataset.screen = current ?? 'landing';
+  landingView.hidden = current !== null;
+  pathView.hidden = current === null;
+  pathTitle.textContent = current === null ? '' : PATH_TITLES[current];
+  for (const el of document.querySelectorAll<HTMLElement>('[data-paths]')) {
+    el.hidden = current === null || !(el.dataset.paths ?? '').split(' ').includes(current);
+  }
+  for (const el of document.querySelectorAll<HTMLElement>('[data-step]')) {
+    const n = current === null ? undefined : STEP_NUMBERS[current][el.dataset.step ?? ''];
+    el.textContent = n === undefined ? '' : String(n);
+  }
+};
+
+const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Runs a change of screen. With View Transitions the browser cross-fades; otherwise the screen that appears fades in
+// and slides up with CSS. Reduced motion skips the animation.
+const swapScreen = (update: () => void, animate = true): void => {
+  if (!animate || reducedMotion()) {
+    update();
+    return;
+  }
+  const doc = document as Document & { startViewTransition?: (callback: () => void) => unknown };
+  if (typeof doc.startViewTransition === 'function') {
+    doc.startViewTransition(update);
+    return;
+  }
+  update();
+  const shown = [landingView, pathView, syncView, singView].find((el) => !el.hidden);
+  if (shown === undefined) return;
+  shown.classList.remove('enter');
+  void shown.offsetWidth;
+  shown.classList.add('enter');
+  // Only the screen's own animation ends the class; animations of its children bubble up and are ignored.
+  const done = (event: AnimationEvent): void => {
+    if (event.target !== shown) return;
+    shown.classList.remove('enter');
+    shown.removeEventListener('animationend', done);
+  };
+  shown.addEventListener('animationend', done);
+};
+
+const show = (view: View, animate = true): void => {
+  swapScreen(() => {
+    for (const [name, el] of Object.entries(views)) el.hidden = name !== view;
+    if (view === 'setup') renderScreen();
+    if (view === 'sync') renderSync();
+    if (view === 'sing') renderSing();
+  }, animate);
+};
+
+// Moves to a path screen, or back to the landing (null). The focus goes to the new heading, or back to the card.
+const goTo = (next: PathId | null): void => {
+  const previous = path;
+  swapScreen(() => {
+    path = next;
+    renderScreen();
+    if (next !== null) {
+      // With a song already loaded, the message keeps what happened to it instead of the first-step hint.
+      if (objectUrl === null) message.textContent = START_TEXT[next];
+      pathTitle.focus({ preventScroll: true });
+    } else {
+      document.querySelector<HTMLElement>(`.path-card[data-path="${previous ?? ''}"]`)?.focus({ preventScroll: true });
+    }
+  });
+};
+
+for (const card of document.querySelectorAll<HTMLButtonElement>('.path-card[data-path]')) {
+  card.addEventListener('click', () => {
+    const chosen = card.dataset.path;
+    if (chosen === 'own' || chosen === 'sample' || chosen === 'generated') goTo(chosen);
+  });
+}
+backButton.addEventListener('click', () => goTo(null));
 
 // The left column under the player shows what is happening, newest first, with the time.
 const activity = $<HTMLElement>('#activity');
@@ -255,7 +360,7 @@ media.addEventListener('durationchange', () => {
 
 toSyncButton.addEventListener('click', () => {
   if (objectUrl === null) {
-    say('Choose a song first (step 1): pick a file, or load the Stable Audio clip or the sample song.');
+    say(needSongText());
     return;
   }
   const parsed = parseLyrics(lyricsInput.value);
@@ -275,8 +380,9 @@ toSyncButton.addEventListener('click', () => {
 const transcribeButton = $<HTMLButtonElement>('#transcribe');
 
 transcribeButton.addEventListener('click', () => {
+  if (!modelAllowed('speech')) return;
   if (currentFile === null || songKey === '') {
-    say('Choose a song first (step 1): pick a file, or load the Stable Audio clip or the sample song.');
+    say(needSongText());
     return;
   }
   if (lyricsInput.value.trim() !== '' && !window.confirm('Replace the lyrics in the box with the transcription?')) return;
@@ -381,6 +487,10 @@ const modelCached = async (repo: string): Promise<boolean> => {
 // Each model row is: Accept, then Download, then (once verified) Downloaded & Verified and Clear.
 // Accept is per visit: it is needed before the download starts, and it is remembered only while the page is open.
 const accepted: Record<string, boolean> = {};
+// A model may be fetched or loaded only after Accept. A verified model counts too, since the memory of Accept is lost on reload.
+const modelAllowed = (model: string): boolean =>
+  accepted[model] === true ||
+  document.querySelector<HTMLButtonElement>(`button[data-model="${model}"]`)?.dataset.state === 'verified';
 
 const markDownloaded = (button: HTMLButtonElement, done: boolean, idle = 'Download'): void => {
   const model = button.dataset.model ?? '';
@@ -687,11 +797,15 @@ const lyricsFromPromptButton = $<HTMLButtonElement>('#lyrics-from-prompt');
 
 // Writes a whole song from the music prompt: the lyrics box fills in as the language model writes them.
 lyricsFromPromptButton.addEventListener('click', () => {
-  const brief = musicPrompt.value.trim();
-  if (brief === '') {
-    say('Write a music prompt first: the lyrics are written from it.');
+  if (!modelAllowed('language')) return;
+  const style = musicPrompt.value.trim();
+  if (style === '') {
+    say('Write a music style first: the lyrics are written from it.');
     return;
   }
+  // The topic is optional: with one, the brief names it first, so the lyrics are about it.
+  const topic = songTopic.value.trim();
+  const brief = topic === '' ? style : `Topic: ${topic}. Style: ${style}.`;
   busy(true);
   cpuStart('Writing the lyrics');
   say('Starting the language model. The first run also downloads it (about 800 MB), which can take a while.');
@@ -722,6 +836,7 @@ lyricsFromPromptButton.addEventListener('click', () => {
 });
 
 finishVerseButton.addEventListener('click', () => {
+  if (!modelAllowed('language')) return;
   const current = lyricsInput.value.trim();
   if (current === '') {
     say('Add some lyrics first: paste them or transcribe the song. Finish the verse adds lines after them.');
@@ -930,4 +1045,4 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-show('setup');
+show('setup', false);

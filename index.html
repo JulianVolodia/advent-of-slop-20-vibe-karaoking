@@ -625,6 +625,151 @@
       .hint button:hover {
         background: rgba(58, 33, 120, 0.6);
       }
+      /* Landing: three path cards. They ease in one after another on load, lift on hover and press in. */
+      .landing-lead {
+        margin: 0 0 1rem;
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .path-cards {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.9rem;
+      }
+      @media (min-width: 720px) {
+        .path-cards {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      .path-card {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.55rem;
+        min-height: 10rem;
+        padding: 1.15rem 1.25rem;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: linear-gradient(180deg, var(--panel-2) 0%, var(--panel) 70%);
+        box-shadow: var(--shadow);
+        color: var(--ink);
+        text-align: left;
+        animation: card-in 0.5s ease-out backwards;
+        animation-delay: calc(var(--i, 0) * 80ms);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      }
+      .path-card-title {
+        font-size: 1.15rem;
+        font-weight: 800;
+        line-height: 1.25;
+        color: var(--gold);
+      }
+      .path-card-text {
+        font-size: 0.95rem;
+        font-weight: 500;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+      .path-card:hover {
+        transform: translateY(-4px);
+        border-color: var(--hot);
+        background: linear-gradient(180deg, var(--panel-2) 0%, var(--panel) 70%);
+        box-shadow: var(--shadow), 0 0 26px -4px rgba(255, 79, 154, 0.55);
+      }
+      .path-card:active {
+        transform: translateY(1px) scale(0.98);
+        box-shadow: var(--shadow);
+      }
+      @keyframes card-in {
+        from {
+          opacity: 0;
+          transform: translateY(14px);
+        }
+      }
+      /* Path screens: the header row with Back and the path title. */
+      .path-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 0.9rem;
+      }
+      .path-title {
+        margin: 0;
+        font-size: clamp(1.1rem, 3vw, 1.4rem);
+        font-weight: 800;
+        color: var(--gold);
+      }
+      .step-no {
+        color: var(--gold);
+        font-weight: 800;
+      }
+      #song-topic {
+        display: block;
+        width: 100%;
+        margin-top: 0.5rem;
+        padding: 0.6rem 0.9rem;
+        border: 1px solid var(--line);
+        border-radius: 0.8rem;
+        background: var(--field);
+        color: var(--ink);
+        font: inherit;
+      }
+      #song-topic::placeholder {
+        color: #7f6fa8;
+      }
+      #song-topic:focus {
+        outline: none;
+        border-color: var(--gold);
+        box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.18);
+      }
+      /* Screen changes: a fade with a small slide. Browsers with View Transitions use a cross-fade timed here. */
+      @keyframes screen-in {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+      }
+      .screen.enter {
+        animation: screen-in 250ms ease-out backwards;
+      }
+      /* The View Transition is a plain cross-fade of the whole page: the slide stays on the screen itself. */
+      ::view-transition-old(root),
+      ::view-transition-new(root) {
+        animation-duration: 250ms;
+      }
+      /* The landing is only the title and the cards: no player, log or panel box around the cards. */
+      body[data-screen="landing"] #side {
+        display: none;
+      }
+      body[data-screen="landing"] #setup {
+        background: none;
+        border: 0;
+        box-shadow: none;
+        padding: 0;
+      }
+      @media (min-width: 900px) {
+        body[data-screen="landing"] main > * {
+          grid-column: 1 / -1;
+        }
+      }
+      body[data-screen="landing"] main {
+        max-width: 52rem;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .path-card,
+        .path-card:hover,
+        .path-card:active,
+        .screen.enter {
+          animation: none;
+          transform: none;
+        }
+        ::view-transition-old(root),
+        ::view-transition-new(root) {
+          animation: none;
+        }
+      }
     </style>
     <script type="module" src="./src/badge.ts"></script>
     <script type="module" src="./src/main.ts"></script>
@@ -637,46 +782,70 @@
       <h1>Vibe <span>karao-KING</span></h1>
 
       <section id="setup" class="panel">
-        <p>
-          Three steps: 1. choose a song, 2. get the lyrics, 3. time them by tapping along once, then sing. Nothing is
-          uploaded: the song stays in this browser.
-        </p>
+        <div id="landing" class="screen">
+          <p class="landing-lead">Pick how you want to start.</p>
+          <div class="path-cards">
+            <button type="button" class="path-card" data-path="own" style="--i: 0">
+              <span class="path-card-title">My song + my lyrics</span>
+              <span class="path-card-text">Use your own audio file. Transcribe it or paste the lyrics.</span>
+            </button>
+            <button type="button" class="path-card" data-path="sample" style="--i: 1">
+              <span class="path-card-title">Sample song + my lyrics</span>
+              <span class="path-card-text">Start with the Jungle Ropes sample, then add lyrics.</span>
+            </button>
+            <button type="button" class="path-card" data-path="generated" style="--i: 2">
+              <span class="path-card-title">Generated music, then lyrics</span>
+              <span class="path-card-text">Describe a style, add an optional topic, write the lyrics, then generate the music.</span>
+            </button>
+          </div>
+        </div>
+        <div id="path-screen" class="screen" hidden>
+        <div class="path-head">
+          <button id="back-to-paths" type="button">← Back</button>
+          <h2 id="path-title" class="path-title" tabindex="-1"></h2>
+        </div>
+        <p class="hint">Nothing is uploaded: the song stays in this browser.</p>
         <div class="setup-grid">
         <div class="col">
-        <label>
-          1. Choose a song: an audio or video file from your computer
+        <label data-paths="own">
+          <span class="step-no" data-step="file">1</span>. Choose a song: an audio or video file from your computer
           <input id="file" type="file" accept="audio/*,video/*" />
         </label>
-        <p class="hint" style="margin: 0 0 1rem">
-          <strong class="no-file">No file?</strong> <button id="load-stable" type="button">Load the Stable Audio clip</button> (30 s instrumental, made with Stable Audio 3 Small),
-          or <button id="load-sample" type="button">Load the sample song</button> (Jungle Ropes, made with
-          Suno).
+        <p class="hint" style="margin: 0 0 1rem" data-paths="own">
+          <strong class="no-file">No file?</strong> <button id="load-stable" type="button">Load the Stable Audio clip</button> (30 s instrumental, made with Stable Audio 3 Small).
         </p>
-        <label>
-          Or make one: a music prompt (instrumental, made on this computer with Stable Audio 3 Small)
+        <p class="hint" style="margin: 0 0 1rem" data-paths="sample">
+          <span class="step-no" data-step="sample">1</span>. <button id="load-sample" type="button">Load the sample song</button> (Jungle Ropes, made with Suno).
+        </p>
+        <label data-paths="generated">
+          <span class="step-no" data-step="style">1</span>. Music style (required): describe the sound (instrumental, made on this computer with Stable Audio 3 Small)
           <textarea id="music-prompt" rows="2" style="min-height: 0; height: 4.2rem" placeholder="Building choral pop, cymbal swells rise from near-silence into a full layered mix; warm mid-range, many-voiced harmonies grow from soft and close to a broad blended chorus with powerful full-voice belts; gentle piano and bells open into warm strings, steady drums, and ringing cymbals; unhurried mid-tempo">Building choral pop, cymbal swells rise from near-silence into a full layered mix; warm mid-range, many-voiced harmonies grow from soft and close to a broad blended chorus with powerful full-voice belts; gentle piano and bells open into warm strings, steady drums, and ringing cymbals; unhurried mid-tempo</textarea>
         </label>
+        <label data-paths="generated">
+          <span class="step-no" data-step="topic">2</span>. What is the song about? (optional)
+          <input id="song-topic" type="text" maxlength="200" placeholder="e.g. a snowy village waiting for the holidays" />
+        </label>
         <label style="margin-top: 0.8rem">
-          2. Get the lyrics: one line per row
+          <span class="step-no" data-step="lyrics">2</span>. Get the lyrics: one line per row
           <textarea id="lyrics" rows="5" placeholder="Paste your lyrics here, or fill this box with one of the buttons below."></textarea>
         </label>
         <div class="row">
           <button id="transcribe" type="button">Transcribe the song</button>
           <button id="finish-verse" type="button">Finish the verse</button>
-          <button id="lyrics-from-prompt" type="button">Write the lyrics from the prompt</button>
+          <button id="lyrics-from-prompt" type="button" data-paths="generated">Write the lyrics from the prompt</button>
         </div>
         <p class="hint">
           Transcribe the song fills the box from the audio (speech model). Finish the verse adds lines after yours.
-          Write the lyrics from the prompt writes new lyrics from the music prompt (language model). The first use of
-          each model downloads it; see Models.
+          <span data-paths="generated">Write the lyrics from the prompt writes new lyrics from the music style and the song topic (language model).</span>
+          The first use of each model downloads it; see Models.
         </p>
-        <p class="hint" style="margin-top: 0.8rem">3. Generate the music from the lyrics: the clip is as long as the lines need, and each line starts on a steady grid.</p>
-        <div class="row">
+        <p class="hint" style="margin-top: 0.8rem" data-paths="generated"><span class="step-no" data-step="generate">4</span>. Generate the music from the lyrics: the clip is as long as the lines need, and each line starts on a steady grid.</p>
+        <div class="row" data-paths="generated">
           <label>Seconds <input id="music-seconds" type="number" min="5" max="120" value="30" style="width: 5rem" /></label>
           <button id="music-generate" type="button">Generate the music</button>
         </div>
-        <p id="music-hint" class="hint">Generating needs the music model. Download it in Models first.</p>
-        <p class="hint" style="margin-top: 0.8rem">4. Time the lyrics: play the song and tap each line once. Changing the lyrics later clears the timing.</p>
+        <p id="music-hint" class="hint" data-paths="generated">Generating needs the music model. Download it in Models first.</p>
+        <p class="hint" style="margin-top: 0.8rem"><span class="step-no" data-step="time">3</span>. Time the lyrics: play the song and tap each line once. Changing the lyrics later clears the timing.</p>
         <div class="row">
           <button id="to-sync" class="primary" type="button">Time the lyrics</button>
         </div>
@@ -706,6 +875,7 @@
         </div>
         </div>
         </div>
+        </div>
       </section>
 
       <aside id="side">
@@ -721,7 +891,7 @@
         <div id="activity" class="activity" aria-live="polite"></div>
       </aside>
 
-      <section id="sync" class="panel" hidden>
+      <section id="sync" class="panel screen" hidden>
         <p class="hint">
           Press Play, then tap Next line (or press Space) as each line starts. Undo removes the last tap. Go back to
           lyrics keeps the timing so far.
@@ -740,7 +910,7 @@
         </div>
       </section>
 
-      <section id="sing" hidden>
+      <section id="sing" class="screen" hidden>
         <p class="hint">
           Click a line to jump to it. Space plays or pauses. Dimmed lines are not timed yet. The timing is saved for this
           song in this browser.
