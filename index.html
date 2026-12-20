@@ -891,6 +891,129 @@
           animation: none;
         }
       }
+      /* Landing, centred, with a console panel and a few Christmas touches (snow, a twinkling star, baubles). */
+      body[data-screen="landing"] main {
+        margin-left: auto;
+        margin-right: auto;
+        position: relative;
+        z-index: 1;
+      }
+      body[data-screen="landing"] #landing {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      body[data-screen="landing"] #landing > * {
+        width: 100%;
+        max-width: 46rem;
+      }
+      body[data-screen="landing"] .hero-sub {
+        margin: 0 auto;
+      }
+      body[data-screen="landing"] .how {
+        justify-content: center;
+      }
+      .xmas-star {
+        display: block;
+        width: 2.4rem;
+        height: 2.4rem;
+        margin: 0 auto 0.6rem;
+        fill: var(--gold);
+        filter: drop-shadow(0 0 10px rgba(255, 209, 102, 0.8));
+        animation: twinkle 2.4s ease-in-out infinite;
+      }
+      @keyframes twinkle {
+        0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
+        50% { opacity: 0.65; transform: scale(0.88) rotate(12deg); }
+      }
+      .console {
+        margin: 0 auto 1.6rem;
+        text-align: left;
+        border: 1px solid rgba(255, 209, 102, 0.4);
+        border-radius: var(--radius);
+        background: rgba(10, 4, 28, 0.72);
+        box-shadow: 0 0 0 1px rgba(255, 79, 154, 0.18), 0 18px 40px -20px rgba(255, 79, 154, 0.55);
+        overflow: hidden;
+      }
+      .console-bar {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.5rem 0.8rem;
+        background: linear-gradient(90deg, rgba(255, 79, 154, 0.28), rgba(255, 209, 102, 0.2));
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: var(--gold);
+      }
+      .console-bar i {
+        display: inline-block;
+        width: 0.6rem;
+        height: 0.6rem;
+        border-radius: 50%;
+        background: var(--hot);
+      }
+      .console-bar i:nth-child(2) { background: var(--gold); }
+      .console-bar i:nth-child(3) { background: #fff; opacity: 0.7; }
+      .console-bar span {
+        margin-left: 0.4rem;
+      }
+      .console .machine {
+        justify-content: center;
+        padding: 0.9rem 0.9rem 0;
+      }
+      .console-note {
+        margin: 0.4rem 0 0;
+        padding: 0 0.9rem 0.9rem;
+        text-align: center;
+        color: var(--gold);
+      }
+      .path-card {
+        position: relative;
+      }
+      .path-card::after {
+        content: "";
+        position: absolute;
+        top: 0.7rem;
+        right: 0.8rem;
+        width: 0.6rem;
+        height: 0.6rem;
+        border-radius: 50%;
+        background: radial-gradient(circle at 30% 30%, #fff, var(--gold) 60%, var(--hot));
+        box-shadow: 0 0 10px rgba(255, 209, 102, 0.8);
+      }
+      .snow {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      body[data-screen="landing"] .snow {
+        display: block;
+      }
+      .snow span {
+        position: absolute;
+        top: -8%;
+        left: var(--x);
+        width: var(--s);
+        height: var(--s);
+        border-radius: 50%;
+        background: #fff;
+        opacity: 0.75;
+        box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+        animation: snow-fall var(--d) linear infinite;
+        animation-delay: var(--delay);
+      }
+      @keyframes snow-fall {
+        to { transform: translate3d(18px, 115vh, 0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .snow, .xmas-star { display: none; animation: none; }
+      }
+
       /* The button the page suggests next: a soft pulsing ring until it is pressed. */
       button.suggested {
         animation: suggest-pulse 1.4s ease-in-out infinite;
@@ -913,14 +1036,34 @@
     <main id="app">
       <h1>Vibe <span>karao-KING</span></h1>
 
+      <div class="snow" aria-hidden="true">
+        <span style="--x: 4%; --s: 6px; --d: 14s; --delay: -2s"></span>
+        <span style="--x: 12%; --s: 4px; --d: 11s; --delay: -6s"></span>
+        <span style="--x: 19%; --s: 8px; --d: 17s; --delay: -9s"></span>
+        <span style="--x: 27%; --s: 5px; --d: 12s; --delay: -1s"></span>
+        <span style="--x: 35%; --s: 7px; --d: 16s; --delay: -11s"></span>
+        <span style="--x: 43%; --s: 4px; --d: 10s; --delay: -4s"></span>
+        <span style="--x: 51%; --s: 6px; --d: 15s; --delay: -7s"></span>
+        <span style="--x: 59%; --s: 5px; --d: 13s; --delay: -3s"></span>
+        <span style="--x: 66%; --s: 8px; --d: 18s; --delay: -10s"></span>
+        <span style="--x: 73%; --s: 4px; --d: 11s; --delay: -5s"></span>
+        <span style="--x: 80%; --s: 6px; --d: 14s; --delay: -8s"></span>
+        <span style="--x: 87%; --s: 5px; --d: 12s; --delay: -12s"></span>
+        <span style="--x: 93%; --s: 7px; --d: 16s; --delay: -2s"></span>
+        <span style="--x: 97%; --s: 4px; --d: 9s; --delay: -6s"></span>
+      </div>
       <section id="setup" class="panel">
         <div id="landing" class="screen">
+          <svg class="xmas-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" /></svg>
           <div class="hero">
             <p class="landing-lead">Pick how you want to start.</p>
             <p class="hero-sub">Sing along to any song: tap each line once to time it, then sing with the words lit up.</p>
           </div>
-          <div id="machine" class="machine" aria-live="polite"></div>
-          <p id="machine-note" class="hint machine-note"></p>
+          <div class="console" aria-label="This computer">
+            <div class="console-bar"><i></i><i></i><i></i><span>THIS COMPUTER</span></div>
+            <div id="machine" class="machine" aria-live="polite"></div>
+            <p id="machine-note" class="hint console-note"></p>
+          </div>
           <div class="path-cards">
             <button type="button" class="path-card" data-path="mine" style="--i: 0">
               <span class="path-icon" aria-hidden="true">
