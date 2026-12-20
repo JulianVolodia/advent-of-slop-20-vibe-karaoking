@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Vibe karaoking</title>
+    <title>Vibe karao-KING</title>
     <meta name="description" content="Turn any song you own into karaoke: load the file, paste the lyrics, tap along once to time them. Made for Advent of AI Slop, December 2026." />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Vibe karaoking" />
+    <meta property="og:title" content="Vibe karao-KING" />
     <meta property="og:description" content="Turn any song you own into karaoke: load the file, paste the lyrics, tap along once to time them. Made for Advent of AI Slop, December 2026." />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
     <meta property="og:image" content="%VITE_SITE_URL%/preview.png" />
@@ -304,10 +304,10 @@
   </head>
   <body>
     <!-- day: the day of December this was made for, 1 to 24. name: the title of that day. -->
-    <advent-badge day="20" name="Vibe karaoking"></advent-badge>
+    <advent-badge day="20" name="Vibe karao-KING"></advent-badge>
     <div class="tape"><span>Under construction<br /><a href="https://www.linkedin.com/in/julianvolodia/" target="_blank" rel="noopener">write to me on LinkedIn</a></span></div>
     <main id="app">
-      <h1>Vibe <span>karaoking</span></h1>
+      <h1>Vibe <span>karao-KING</span></h1>
 
       <section id="setup" class="panel">
         <p>
@@ -335,12 +335,20 @@
           <button id="finish-verse" type="button">Finish the verse</button>
           <button id="melody" type="button">Make a melody from the lyrics</button>
         </div>
+        <label style="margin-top: 0.8rem">
+          Music prompt (instrumental, Stable Audio 3 Small on this computer)
+          <textarea id="music-prompt" rows="3" placeholder="TrackType: Music, Christmas pop ballad, 110 BPM, warm celesta and bells over soft strings"></textarea>
+        </label>
+        <div class="row">
+          <label>Seconds <input id="music-seconds" type="number" min="5" max="120" value="30" style="width: 5rem" /></label>
+          <button id="music-generate" type="button">Generate the music</button>
+        </div>
         </div>
         <div class="col">
         <div id="models" class="models">
           <h2 class="models-title">Models</h2>
           <div class="model-row">
-            <span>Speech: Whisper small, 4-bit (about 300 MB)</span>
+            <span>Speech: Whisper medium, 4-bit (about 700 MB)</span>
             <button type="button" data-model="speech">Download</button>
           </div>
           <div class="model-row">
@@ -348,19 +356,11 @@
             <button type="button" data-model="language">Download</button>
           </div>
           <div class="model-row">
-            <span>Music: Stable Audio 3 Medium, ONNX (about 6.9 GB), from Hugging Face</span>
+            <span>Music: Stable Audio 3 Small, on this computer (about 3.5 GB, licence on Hugging Face)</span>
             <span id="music-state" class="hint"></span>
           </div>
-          <label class="consent">
-            <input id="music-consent" type="checkbox" />
-            I accept the
-            <a href="https://stability.ai/community-license-agreement" target="_blank" rel="noopener">Stability AI Community License</a>
-            and the
-            <a href="https://ai.google.dev/gemma/terms" target="_blank" rel="noopener">Gemma Terms</a>.
-          </label>
           <div class="row">
-            <button id="music-download" type="button" disabled>Download the music model</button>
-            <button id="music-clear" type="button">Delete the music model</button>
+            <button id="music-check" type="button">Check the music server</button>
             <button id="clear-cache" type="button">Clear speech and language caches</button>
           </div>
           <div id="progress" class="progress" hidden><i id="progress-fill"></i></div>
