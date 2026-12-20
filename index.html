@@ -516,15 +516,15 @@
           width: 100%;
         }
       }
-      /* A verified model: green; hover or a long press turns it red and shows Clear. */
+      /* A verified model: purple; hover or a long press turns it red and shows Clear. */
       .clear-text { display: none; }
-      .model-row button[data-state="verified"] { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+      .model-row button[data-state="verified"] { background: #7b1fa2; border-color: #7b1fa2; color: #fff; }
       .model-row button[data-state="verified"]:hover .verified-text,
       .model-row button[data-state="verified"].armed .verified-text { display: none; }
       .model-row button[data-state="verified"]:hover .clear-text,
       .model-row button[data-state="verified"].armed .clear-text { display: inline; }
       .model-row button[data-state="verified"]:hover,
-      .model-row button[data-state="verified"].armed { background: #c62828; border-color: #c62828; color: #fff; }
+      .model-row button[data-state="verified"].armed { background: #e53935; border-color: #e53935; color: #fff; }
     </style>
     <script type="module" src="./src/badge.ts"></script>
     <script type="module" src="./src/main.ts"></script>
@@ -585,19 +585,16 @@
           <h2 class="models-title">Models</h2>
           <div class="model-row">
             <span>Speech: Whisper medium, 4-bit (about 700 MB)</span>
-            <button type="button" data-accept="speech">Accept</button>
             <button type="button" data-model="speech" disabled>Download</button>
             <button type="button" data-clear-model="speech" hidden>Clear</button>
           </div>
           <div class="model-row">
             <span>Language: Qwen 2.5 0.5B, 4-bit (about 800 MB)</span>
-            <button type="button" data-accept="language">Accept</button>
             <button type="button" data-model="language" disabled>Download</button>
             <button type="button" data-clear-model="language" hidden>Clear</button>
           </div>
           <div class="model-row" id="onnx-block">
             <span>Music: Stable Audio 3 Small, in this browser (about 640 MB, Stability AI Community License, from Hugging Face)</span>
-            <button id="onnx-accept" type="button" data-accept="music">Accept</button>
             <button id="onnx-download" type="button" data-model="music" data-idle="Download" disabled>Download</button>
             <button id="onnx-clear" type="button" hidden>Clear</button>
             <progress id="onnx-progress" max="1" value="0" hidden></progress>

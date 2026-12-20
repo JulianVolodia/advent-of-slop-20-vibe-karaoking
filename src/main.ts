@@ -357,9 +357,10 @@ const markDownloaded = (button: HTMLButtonElement, done: boolean, idle = 'Downlo
   if (done) {
     button.innerHTML = '<span class="verified-text">Verified</span><span class="clear-text">Clear</span>';
   } else {
-    button.textContent = idle;
+    // One button walks through Accept, Download, Downloaded, Verifying and Verified.
+    button.textContent = accepted[model] ? idle : 'Accept';
   }
-  button.disabled = !done && !accepted[model];
+  button.disabled = done;
   const accept = document.querySelector<HTMLButtonElement>(`[data-accept="${model}"]`);
   if (accept) {
     accept.hidden = done;
@@ -414,15 +415,13 @@ const LICENCE_PAGES: Record<string, string> = {
   music: 'https://huggingface.co/lsb/stable-audio-3-small-music-onnx',
 };
 
-for (const accept of document.querySelectorAll<HTMLButtonElement>('button[data-accept]')) {
-  accept.addEventListener('click', () => {
-    const model = accept.dataset.accept ?? '';
-    accepted[model] = true;
-    window.open(LICENCE_PAGES[model], '_blank', 'noopener');
-    const download = document.querySelector<HTMLButtonElement>(`button[data-model="${model}"]`);
-    if (download) markDownloaded(download, false, download.dataset.idle ?? 'Download');
-  });
-}
+// Accept opens the model's licence page; the same button then reads Download.
+const acceptModel = (button: HTMLButtonElement): void => {
+  const model = button.dataset.model ?? '';
+  accepted[model] = true;
+  window.open(LICENCE_PAGES[model], '_blank', 'noopener');
+  markDownloaded(button, false, button.dataset.idle ?? 'Download');
+};
 
 // Removes the files of one Hugging Face repository from the transformers.js cache.
 const clearModelFiles = async (repo: string): Promise<void> => {
@@ -478,6 +477,10 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-m
   armLongPress(button);
   button.addEventListener('click', () => {
     if (handleVerifiedClick(button)) return;
+    if (!accepted[button.dataset.model ?? '']) {
+      acceptModel(button);
+      return;
+    }
     const model = button.dataset.model === 'language' ? 'language' : 'speech';
     const name = model === 'language' ? 'Language model' : 'Speech model';
     void runDownload(
@@ -538,7 +541,10 @@ const refreshOnnxState = async (): Promise<void> => {
 armLongPress(onnxDownload);
 onnxDownload.addEventListener('click', () => {
   if (handleVerifiedClick(onnxDownload)) return;
-  if (!accepted.music) return;
+  if (!accepted.music) {
+    acceptModel(onnxDownload);
+    return;
+  }
   void runDownload(
     'Music model',
     onnxDownload,
