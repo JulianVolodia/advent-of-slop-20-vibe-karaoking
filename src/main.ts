@@ -57,21 +57,18 @@ const views: Record<View, HTMLElement> = { setup: setupView, sync: syncView, sin
 
 // ---- Screens: the landing (three path cards), then one screen per path ----
 // The chosen path is kept while the sync and sing views are open, so Back from them lands on the same path screen.
-type PathId = 'own' | 'sample' | 'generated';
+type PathId = 'mine' | 'generated';
 const PATH_TITLES: Record<PathId, string> = {
-  own: 'My song + my lyrics',
-  sample: 'Sample song + my lyrics',
-  generated: 'Generated music, then lyrics',
+  mine: 'My music + my lyrics',
+  generated: 'Generated music and lyrics',
 };
 const START_TEXT: Record<PathId, string> = {
-  own: 'Start with step 1: choose a song.',
-  sample: 'Start with step 1: load the sample song.',
+  mine: 'Start with step 1: choose a song.',
   generated: 'Start with step 1: write the music style.',
 };
 // The step numbers on each path; the elements with data-step show these.
 const STEP_NUMBERS: Record<PathId, Record<string, number>> = {
-  own: { file: 1, lyrics: 2, time: 3 },
-  sample: { sample: 1, lyrics: 2, time: 3 },
+  mine: { file: 1, lyrics: 2, time: 3 },
   generated: { style: 1, topic: 2, lyrics: 3, generate: 4, time: 5 },
 };
 let path: PathId | null = null;
@@ -79,9 +76,7 @@ let path: PathId | null = null;
 const needSongText = (): string =>
   path === 'generated'
     ? `Generate the music first (step ${STEP_NUMBERS.generated.generate ?? 4}).`
-    : path === 'sample'
-      ? `Load the sample song first (step ${STEP_NUMBERS.sample.sample ?? 1}).`
-      : 'Choose a song first (step 1): pick a file, or load the Stable Audio clip.';
+    : 'Choose a song first (step 1): pick a file, or load one of the sample songs.';
 
 // Shows the landing (path null) or the chosen path's screen, and only the elements (data-paths) that belong to it.
 const renderScreen = (): void => {
@@ -156,7 +151,7 @@ const goTo = (next: PathId | null): void => {
 for (const card of document.querySelectorAll<HTMLButtonElement>('.path-card[data-path]')) {
   card.addEventListener('click', () => {
     const chosen = card.dataset.path;
-    if (chosen === 'own' || chosen === 'sample' || chosen === 'generated') goTo(chosen);
+    if (chosen === 'mine' || chosen === 'generated') goTo(chosen);
   });
 }
 backButton.addEventListener('click', () => goTo(null));

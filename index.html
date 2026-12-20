@@ -786,16 +786,12 @@
         <div id="landing" class="screen">
           <p class="landing-lead">Pick how you want to start.</p>
           <div class="path-cards">
-            <button type="button" class="path-card" data-path="own" style="--i: 0">
-              <span class="path-card-title">My song + my lyrics</span>
-              <span class="path-card-text">Use your own audio file. Transcribe it or paste the lyrics.</span>
+            <button type="button" class="path-card" data-path="mine" style="--i: 0">
+              <span class="path-card-title">My music + my lyrics</span>
+              <span class="path-card-text">Use your own audio file or a sample song. Transcribe it or paste the lyrics.</span>
             </button>
-            <button type="button" class="path-card" data-path="sample" style="--i: 1">
-              <span class="path-card-title">Sample song + my lyrics</span>
-              <span class="path-card-text">Start with the Jungle Ropes sample, then add lyrics.</span>
-            </button>
-            <button type="button" class="path-card" data-path="generated" style="--i: 2">
-              <span class="path-card-title">Generated music, then lyrics</span>
+            <button type="button" class="path-card" data-path="generated" style="--i: 1">
+              <span class="path-card-title">Generated music and lyrics</span>
               <span class="path-card-text">Describe a style, add an optional topic, write the lyrics, then generate the music.</span>
             </button>
           </div>
@@ -808,18 +804,15 @@
         <p class="hint">Nothing is uploaded: the song stays in this browser.</p>
         <div class="setup-grid">
         <div class="col">
-        <label data-paths="own">
+        <label data-paths="mine">
           <span class="step-no" data-step="file">1</span>. Choose a song: an audio or video file from your computer
           <input id="file" type="file" accept="audio/*,video/*" />
         </label>
-        <p class="hint" style="margin: 0 0 1rem" data-paths="own">
-          Try <button id="load-jingle" type="button">Load "Jingle Bells, Jungle Ropes"</button> (made with Suno).
+        <p class="hint" style="margin: 0 0 1rem" data-paths="mine">
+          Or try <button id="load-jingle" type="button">Load "Jingle Bells, Jungle Ropes"</button> (made with Suno).
         </p>
-        <p class="hint" style="margin: 0 0 1rem" data-paths="own">
-          <strong class="no-file">No file?</strong> <button id="load-stable" type="button">Load the Stable Audio clip</button> (30 s instrumental, made with Stable Audio 3 Small).
-        </p>
-        <p class="hint" style="margin: 0 0 1rem" data-paths="sample">
-          <span class="step-no" data-step="sample">1</span>. <button id="load-sample" type="button">Load the sample song</button> (Jungle Ropes, made with Suno).
+        <p class="hint" style="margin: 0 0 1rem" data-paths="mine">
+          Or <button id="load-sample" type="button">Load the sample song</button> (Jungle Ropes, made with Suno).
         </p>
         <label data-paths="generated">
           <span class="step-no" data-step="style">1</span>. Music style (required): describe the sound (instrumental, made on this computer with Stable Audio 3 Small)
@@ -849,6 +842,9 @@
           <button id="music-generate" type="button">Generate the music</button>
         </div>
         <p id="music-hint" class="hint" data-paths="generated">Generating needs the music model. Download it in Models first.</p>
+        <p class="hint" style="margin: 0 0 1rem" data-paths="generated">
+          <strong class="no-file">No music yet?</strong> <button id="load-stable" type="button">Load the Stable Audio clip</button> (30 s instrumental, made with Stable Audio 3 Small).
+        </p>
         <p class="hint" style="margin-top: 0.8rem"><span class="step-no" data-step="time">3</span>. Time the lyrics: play the song and tap each line once. Changing the lyrics later clears the timing.</p>
         <div class="row">
           <button id="to-sync" class="primary" type="button">Time the lyrics</button>
