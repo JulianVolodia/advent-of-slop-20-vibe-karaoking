@@ -105,13 +105,8 @@ const loadSong = (file: File): void => {
   media.classList.remove('audio-only');
   player.hidden = false;
   songKey = `karaoke:${file.name}:${file.size}`;
-  const saved = load();
-  if (saved !== null) {
-    lyricsInput.value = saved.lyrics;
-    say('Timing from an earlier visit found for this song. Time the lyrics to continue it.');
-  } else {
-    say('');
-  }
+  // The lyrics box is left as it is: nothing is refilled from an earlier visit, so every transcription is new.
+  say('');
 };
 
 fileInput.addEventListener('change', () => {
