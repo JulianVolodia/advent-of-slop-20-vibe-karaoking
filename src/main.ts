@@ -321,6 +321,14 @@ stableButton.addEventListener('click', () => {
     });
 });
 
+// Points at "Transcribe the song" after a song is loaded: the button pulses until it is pressed, and the message says why.
+const suggestTranscribe = (): void => {
+  transcribeButton.classList.add('suggested');
+  transcribeButton.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  say('Next: press "Transcribe the song" (step 2) to fill the lyrics from the song, or paste your own lyrics.');
+};
+transcribeButton.addEventListener('click', () => transcribeButton.classList.remove('suggested'));
+
 // The track made with Suno for the "own song" path: it loads like a file picked from the disk.
 const jingleButton = $<HTMLButtonElement>('#load-jingle');
 jingleButton.addEventListener('click', () => {
@@ -333,6 +341,7 @@ jingleButton.addEventListener('click', () => {
     })
     .then((blob) => {
       loadSong(new File([blob], 'Jingle Bells, Jungle Ropes.mp3', { type: 'audio/mpeg' }));
+      suggestTranscribe();
     })
     .catch((error: unknown) => {
       say(`The song did not load: ${error instanceof Error ? error.message : String(error)}. Try again, or choose a file.`);

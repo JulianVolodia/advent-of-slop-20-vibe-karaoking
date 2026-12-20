@@ -771,6 +771,17 @@
           animation: none;
         }
       }
+      /* The button the page suggests next: a soft pulsing ring until it is pressed. */
+      button.suggested {
+        animation: suggest-pulse 1.4s ease-in-out infinite;
+      }
+      @keyframes suggest-pulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(255, 209, 102, 0.6); }
+        50% { box-shadow: 0 0 0 6px rgba(255, 209, 102, 0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button.suggested { animation: none; outline: 2px solid #ffd166; }
+      }
     </style>
     <script type="module" src="./src/badge.ts"></script>
     <script type="module" src="./src/main.ts"></script>
