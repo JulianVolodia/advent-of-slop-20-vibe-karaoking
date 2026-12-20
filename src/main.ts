@@ -327,8 +327,6 @@ const suggestTranscribe = (): void => {
   transcribeButton.scrollIntoView({ behavior: 'smooth', block: 'center' });
   say('Next: press "Transcribe the song" (step 2) to fill the lyrics from the song, or paste your own lyrics.');
 };
-transcribeButton.addEventListener('click', () => transcribeButton.classList.remove('suggested'));
-
 // The track made with Suno for the "own song" path: it loads like a file picked from the disk.
 const jingleButton = $<HTMLButtonElement>('#load-jingle');
 jingleButton.addEventListener('click', () => {
@@ -383,6 +381,7 @@ toSyncButton.addEventListener('click', () => {
 // Whisper fills in the lyrics and their start times. They are stored as the saved timing for this song, so
 // "Time the lyrics" picks them up and only needs the final check.
 const transcribeButton = $<HTMLButtonElement>('#transcribe');
+transcribeButton.addEventListener('click', () => transcribeButton.classList.remove('suggested'));
 
 transcribeButton.addEventListener('click', () => {
   if (!modelAllowed('speech')) return;
