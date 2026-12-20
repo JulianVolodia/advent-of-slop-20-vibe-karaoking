@@ -492,7 +492,7 @@ const showMachine = async (): Promise<void> => {
     machineChip(gpuText, 'WebGPU lets the speech model use the graphics card.'),
   );
   machineNote.textContent = gpuReady
-    ? 'Speech and lyrics will use the GPU: noticeably faster.'
+    ? '🎄 Speech and lyrics will use the GPU: noticeably faster. 🔥'
     : 'Speech and lyrics will run on the CPU: a song can take several minutes.';
 };
 void showMachine();
