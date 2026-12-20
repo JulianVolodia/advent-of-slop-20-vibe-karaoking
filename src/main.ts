@@ -1,5 +1,6 @@
 // Vibe karaoking: a song from the person's own computer, their lyrics, and one pass of tapping to time them.
 // Everything runs in this browser. The song is read from a local file and never uploaded anywhere.
+import { sunoSongIds } from './suno';
 
 type Line = { text: string; start: number | null };
 type Saved = { lyrics: string; starts: (number | null)[] };
@@ -46,6 +47,7 @@ const views: Record<View, HTMLElement> = { setup: setupView, sync: syncView, sin
 
 const show = (view: View): void => {
   for (const [name, el] of Object.entries(views)) el.hidden = name !== view;
+  $<HTMLElement>('#random').hidden = view !== 'setup';
   if (view === 'sync') renderSync();
   if (view === 'sing') renderSing();
 };
@@ -90,6 +92,25 @@ const load = (): Saved | null => {
     return null;
   }
 };
+
+// ---- Random Suno song (Suno's own player; no timing here) ----
+
+const randomButton = $<HTMLButtonElement>('#random-next');
+const randomLink = $<HTMLAnchorElement>('#random-link');
+const sunoPlayer = $<HTMLIFrameElement>('#suno-player');
+
+randomButton.addEventListener('click', () => {
+  if (sunoSongIds.length === 0) {
+    say('No Suno songs in the list yet.');
+    return;
+  }
+  const id = sunoSongIds[Math.floor(Math.random() * sunoSongIds.length)];
+  if (id === undefined) return;
+  sunoPlayer.src = `https://suno.com/embed/${id}`;
+  randomLink.href = `https://suno.com/song/${id}`;
+  sunoPlayer.hidden = false;
+  randomLink.hidden = false;
+});
 
 // ---- Song ----
 

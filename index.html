@@ -132,6 +132,18 @@
         max-height: 50vh;
         background: #000;
       }
+      .suno-player {
+        display: block;
+        width: 100%;
+        height: 240px;
+        margin-top: 1rem;
+        border: 0;
+        border-radius: 0.8rem;
+      }
+      #random a {
+        color: var(--gold);
+        font-weight: 700;
+      }
       video.audio-only {
         height: 3.5rem;
         max-height: none;
@@ -243,6 +255,30 @@
           <button id="to-sync" class="primary" type="button">Time the lyrics</button>
         </div>
         <p id="setup-message" class="message" role="status"></p>
+      </section>
+
+      <section id="random" class="panel">
+        <p>
+          Or play a random song from Suno. It plays in Suno's own player, so the lyrics don't highlight automatically
+          in this mode.
+        </p>
+        <div class="row">
+          <button id="random-next" class="primary" type="button">Random Suno song</button>
+          <a id="random-link" href="#" target="_blank" rel="noopener" hidden>Open on Suno</a>
+        </div>
+        <iframe
+          id="suno-player"
+          class="suno-player"
+          title="Suno song player"
+          width="760"
+          height="240"
+          frameborder="0"
+          allow="autoplay; encrypted-media; fullscreen"
+          allowfullscreen
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          hidden
+        ></iframe>
       </section>
 
       <div id="player" class="player" hidden>
