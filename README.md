@@ -1,29 +1,27 @@
-# My Advent of AI Slop entry
+# Vibe karaoking
 
-A template for [Advent of AI Slop](https://advent-of-slop.quesma.com): one small web page a day, 1 to 24 December
-2026, built with any AI tool and published on your own GitHub Pages. One copy of this template per day.
+A karaoke machine for any song you own. Load an audio or video file from your computer, paste its lyrics, then tap
+along once while the song plays to time each line. After that the lines light up as the song goes, with a colour
+sweep across the current line. Click a line to jump to it.
 
-1. **Use this template** (the green button above) to make your own copy. Owner: you. Visibility: public. Name: the
-   one shown behind the day's door, such as `advent-of-slop-01-living-fishtank`.
-2. Switch on publishing, as below.
-3. Tell your coding agent what you want to build, and give it the instructions shown next to the day's idea.
+Made for [Advent of AI Slop](https://advent-of-slop.quesma.com), day 20, "Vibe karaoking".
 
-## Publishing
+The song never leaves the browser: it is read from the local file, and the timing is saved in this browser's local
+storage, keyed by the file's name and size. Space plays and pauses while singing, and taps the next line while timing.
 
-Every push to `main` publishes the page at `https://<you>.github.io/<repository>/`. GitHub needs it switched on
-once per repository:
+## Sources
 
-- **Settings > Pages > Source: GitHub Actions**
-- or, with the GitHub CLI: `gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow`
+No external data, pictures, or sounds. The page uses only its own code and the browser's built-in player. The preview
+picture was taken from the page itself.
 
-If a "Publish" run failed before that, open it in the **Actions** tab and press **Re-run all jobs**.
+## How it was made
 
-## More
+- Model: Claude Haiku 5.5, through Claude Code (the terminal agent).
+- Tokens: not counted.
+- Stack: Vite and TypeScript, with pnpm.
+- Checks: `pnpm build` passes, and the timing, undo, singing and reload flow was run in headless Chrome.
 
-Step by step, from no GitHub account at all: [how to start](https://advent-of-slop.quesma.com/start/).
-
-It is Vite and TypeScript with pnpm, and a workflow that publishes every push to `main`. What you build is yours
-to choose. Details for you and your agent: [AGENTS.md](AGENTS.md).
+## Commands
 
 ```sh
 pnpm install

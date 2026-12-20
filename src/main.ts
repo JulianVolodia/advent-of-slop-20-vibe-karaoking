@@ -1,4 +1,314 @@
-// The page starts here. This line only shows that it is published.
-const app = document.querySelector<HTMLElement>('#app');
-if (app === null) throw new Error('Missing #app in index.html');
-app.textContent = 'Nothing here yet.';
+// Vibe karaoking: a song from the person's own computer, their lyrics, and one pass of tapping to time them.
+// Everything runs in this browser. The song is read from a local file and never uploaded anywhere.
+
+type Line = { text: string; start: number | null };
+type Saved = { lyrics: string; starts: (number | null)[] };
+type View = 'setup' | 'sync' | 'sing';
+
+const $ = <T extends HTMLElement>(selector: string): T => {
+  const found = document.querySelector<T>(selector);
+  if (found === null) throw new Error(`Missing ${selector} in index.html`);
+  return found;
+};
+
+const setupView = $<HTMLElement>('#setup');
+const syncView = $<HTMLElement>('#sync');
+const singView = $<HTMLElement>('#sing');
+const player = $<HTMLElement>('#player');
+const media = $<HTMLVideoElement>('#media');
+const fileInput = $<HTMLInputElement>('#file');
+const lyricsInput = $<HTMLTextAreaElement>('#lyrics');
+const message = $<HTMLElement>('#setup-message');
+const toSyncButton = $<HTMLButtonElement>('#to-sync');
+const syncNow = $<HTMLElement>('#sync-now');
+const syncNext = $<HTMLElement>('#sync-next');
+const syncCount = $<HTMLElement>('#sync-count');
+const syncPlay = $<HTMLButtonElement>('#sync-play');
+const syncTap = $<HTMLButtonElement>('#sync-tap');
+const syncUndo = $<HTMLButtonElement>('#sync-undo');
+const syncBack = $<HTMLButtonElement>('#sync-back');
+const syncDone = $<HTMLButtonElement>('#sync-done');
+const linesView = $<HTMLElement>('#lines');
+const playButton = $<HTMLButtonElement>('#play');
+const seek = $<HTMLInputElement>('#seek');
+const clock = $<HTMLElement>('#clock');
+const retimeButton = $<HTMLButtonElement>('#retime');
+const newSongButton = $<HTMLButtonElement>('#new-song');
+
+let lines: Line[] = [];
+let songKey = '';
+let objectUrl: string | null = null;
+let rowEls: HTMLElement[] = [];
+let shownIndex = -2;
+let raf = 0;
+
+const views: Record<View, HTMLElement> = { setup: setupView, sync: syncView, sing: singView };
+
+const show = (view: View): void => {
+  for (const [name, el] of Object.entries(views)) el.hidden = name !== view;
+  if (view === 'sync') renderSync();
+  if (view === 'sing') renderSing();
+};
+
+const say = (text: string): void => {
+  message.textContent = text;
+};
+
+const fmt = (seconds: number): string => {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+};
+
+const parseLyrics = (text: string): Line[] =>
+  text
+    .split('\n')
+    .map((row) => row.trim())
+    .filter((row) => row !== '')
+    .map((row) => ({ text: row, start: null }));
+
+const firstUntimed = (): number => {
+  const index = lines.findIndex((line) => line.start === null);
+  return index === -1 ? lines.length : index;
+};
+
+const save = (): void => {
+  if (songKey === '') return;
+  const data: Saved = { lyrics: lines.map((line) => line.text).join('\n'), starts: lines.map((line) => line.start) };
+  try {
+    localStorage.setItem(songKey, JSON.stringify(data));
+  } catch {
+    // Storage is full or turned off: the timing then lasts only until the page is reloaded.
+  }
+};
+
+const load = (): Saved | null => {
+  try {
+    const raw = localStorage.getItem(songKey);
+    return raw === null ? null : (JSON.parse(raw) as Saved);
+  } catch {
+    return null;
+  }
+};
+
+// ---- Song ----
+
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files?.[0];
+  if (file === undefined) return;
+  if (objectUrl !== null) URL.revokeObjectURL(objectUrl);
+  objectUrl = URL.createObjectURL(file);
+  media.src = objectUrl;
+  media.classList.remove('audio-only');
+  player.hidden = false;
+  songKey = `karaoke:${file.name}:${file.size}`;
+  const saved = load();
+  if (saved !== null) {
+    lyricsInput.value = saved.lyrics;
+    say('Timing from an earlier visit found for this song. Time the lyrics to continue it.');
+  } else {
+    say('');
+  }
+});
+
+media.addEventListener('loadedmetadata', () => {
+  // Audio files play through a video element with no picture: show a slim control bar instead.
+  media.classList.toggle('audio-only', media.videoWidth === 0);
+  seek.max = String(media.duration || 0);
+  frame();
+});
+media.addEventListener('durationchange', () => {
+  seek.max = String(media.duration || 0);
+});
+
+// ---- Timing ----
+
+toSyncButton.addEventListener('click', () => {
+  if (objectUrl === null) {
+    say('Choose a song first.');
+    return;
+  }
+  const parsed = parseLyrics(lyricsInput.value);
+  if (parsed.length === 0) {
+    say('Paste the lyrics first.');
+    return;
+  }
+  const saved = load();
+  const text = parsed.map((line) => line.text).join('\n');
+  lines = parsed.map((line, i) => ({ text: line.text, start: saved !== null && saved.lyrics === text ? (saved.starts[i] ?? null) : null }));
+  say('');
+  show('sync');
+});
+
+const tap = (): void => {
+  const index = firstUntimed();
+  const line = lines[index];
+  if (line === undefined) return;
+  // A tap never goes back in time, even if the play position was moved backwards in between.
+  const previous = index > 0 ? (lines[index - 1]?.start ?? 0) : 0;
+  line.start = Math.max(previous, Math.round(media.currentTime * 100) / 100);
+  save();
+  renderSync();
+};
+
+const undo = (): void => {
+  const timed = lines.map((line, i) => (line.start === null ? -1 : i)).filter((i) => i >= 0);
+  const last = timed[timed.length - 1];
+  const line = last === undefined ? undefined : lines[last];
+  if (line === undefined) return;
+  line.start = null;
+  save();
+  renderSync();
+};
+
+const renderSync = (): void => {
+  const index = firstUntimed();
+  const done = index >= lines.length;
+  const current = lines[index - 1];
+  syncNow.textContent = index === 0 ? 'Press Play, then tap at the first line.' : (current?.text ?? '');
+  syncNext.textContent = done ? 'All lines timed. Press Done to sing.' : (lines[index]?.text ?? '');
+  syncCount.textContent = `${Math.min(index, lines.length)} / ${lines.length}`;
+  syncTap.disabled = done;
+  syncPlay.textContent = media.paused ? 'Play' : 'Pause';
+};
+
+syncTap.addEventListener('click', tap);
+syncUndo.addEventListener('click', undo);
+syncPlay.addEventListener('click', () => {
+  if (media.paused) void media.play();
+  else media.pause();
+});
+syncBack.addEventListener('click', () => {
+  media.pause();
+  show('setup');
+});
+syncDone.addEventListener('click', () => {
+  const untimed = lines.filter((line) => line.start === null).length;
+  if (untimed > 0 && !window.confirm(`${untimed} of ${lines.length} lines are not timed yet. Sing anyway?`)) return;
+  media.pause();
+  show('sing');
+});
+
+// ---- Singing ----
+
+const renderSing = (): void => {
+  linesView.replaceChildren();
+  rowEls = lines.map((line, i) => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = line.start === null ? 'line untimed' : 'line';
+    row.textContent = line.text;
+    row.addEventListener('click', () => {
+      if (line.start === null) return;
+      media.currentTime = line.start;
+      void media.play();
+    });
+    row.dataset.index = String(i);
+    linesView.append(row);
+    return row;
+  });
+  shownIndex = -2;
+  frame();
+};
+
+// The last line that has started by time t, or -1 before the first one.
+const indexAt = (t: number): number => {
+  let found = -1;
+  lines.forEach((line, i) => {
+    if (line.start !== null && line.start <= t) found = i;
+  });
+  return found;
+};
+
+// The start of the next timed line after index: where the current line is meant to end.
+const endOf = (index: number): number | null => {
+  for (let i = index + 1; i < lines.length; i++) {
+    const start = lines[i]?.start;
+    if (start !== null && start !== undefined) return start;
+  }
+  return null;
+};
+
+const frame = (): void => {
+  if (singView.hidden) return;
+  const t = media.currentTime;
+  const index = indexAt(t);
+
+  if (index !== shownIndex) {
+    shownIndex = index;
+    rowEls.forEach((row, i) => {
+      const timed = lines[i]?.start !== null;
+      row.className = `line${!timed ? ' untimed' : ''}${i === index ? ' current' : i < index ? ' past' : ''}`;
+    });
+    rowEls[index]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  const line = lines[index];
+  const current = rowEls[index];
+  if (line !== undefined && line.start !== null && current !== undefined) {
+    const end = endOf(index) ?? line.start + 4;
+    const span = end - line.start;
+    const share = span <= 0 ? 1 : Math.min(1, Math.max(0, (t - line.start) / span));
+    current.style.setProperty('--p', `${(share * 100).toFixed(1)}%`);
+  }
+
+  if (document.activeElement !== seek) seek.value = String(t);
+  clock.textContent = `${fmt(t)} / ${fmt(media.duration)}`;
+  playButton.textContent = media.paused ? 'Play' : 'Pause';
+};
+
+const loop = (): void => {
+  frame();
+  raf = requestAnimationFrame(loop);
+};
+
+media.addEventListener('play', () => {
+  cancelAnimationFrame(raf);
+  loop();
+  if (!syncView.hidden) renderSync();
+});
+for (const name of ['pause', 'ended', 'seeked'] as const) {
+  media.addEventListener(name, () => {
+    cancelAnimationFrame(raf);
+    frame();
+    if (!syncView.hidden) renderSync();
+  });
+}
+
+playButton.addEventListener('click', () => {
+  if (media.paused) void media.play();
+  else media.pause();
+});
+seek.addEventListener('input', () => {
+  media.currentTime = Number(seek.value);
+});
+retimeButton.addEventListener('click', () => {
+  lines = lines.map((line) => ({ text: line.text, start: null }));
+  save();
+  media.pause();
+  show('sync');
+});
+newSongButton.addEventListener('click', () => {
+  media.pause();
+  show('setup');
+});
+
+// ---- Keyboard: Space plays and pauses while singing, and taps the next line while timing. ----
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== ' ' || event.repeat) return;
+  const target = event.target;
+  if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) {
+    if (target !== seek) return;
+  }
+  event.preventDefault();
+  if (target instanceof HTMLButtonElement) target.blur();
+  if (!syncView.hidden) {
+    tap();
+  } else if (!singView.hidden) {
+    if (media.paused) void media.play();
+    else media.pause();
+  }
+});
+
+show('setup');
