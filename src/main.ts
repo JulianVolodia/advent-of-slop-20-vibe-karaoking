@@ -421,6 +421,11 @@ const acceptModel = (button: HTMLButtonElement): void => {
   accepted[model] = true;
   window.open(LICENCE_PAGES[model], '_blank', 'noopener');
   markDownloaded(button, false, button.dataset.idle ?? 'Download');
+  // Debounce: the button stays off for one second, so a second click right after Accept cannot start the download.
+  button.disabled = true;
+  window.setTimeout(() => {
+    if (button.dataset.state !== 'verified' && !button.textContent?.includes('ing')) button.disabled = false;
+  }, 1000);
 };
 
 // Removes the files of one Hugging Face repository from the transformers.js cache.
