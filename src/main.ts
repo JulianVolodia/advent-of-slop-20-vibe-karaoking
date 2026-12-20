@@ -456,6 +456,47 @@ transcribeButton.addEventListener('click', () => {
 });
 
 
+// ---- This computer: what the browser reports, so the landing can say what will be fast ----
+// Browsers only give rough numbers: RAM is capped (about 8 GB or more), and the GPU is known only by asking WebGPU.
+
+const machineBox = $<HTMLElement>('#machine');
+const machineNote = $<HTMLElement>('#machine-note');
+const machineChip = (text: string, title: string): HTMLElement => {
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  chip.textContent = text;
+  chip.title = title;
+  return chip;
+};
+
+const showMachine = async (): Promise<void> => {
+  const cores = navigator.hardwareConcurrency || 0;
+  const ram = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const gpuApi = (navigator as unknown as { gpu?: { requestAdapter: () => Promise<unknown | null> } }).gpu;
+  let gpuReady = false;
+  let gpuText = 'WebGPU: not available';
+  if (gpuApi !== undefined) {
+    try {
+      gpuReady = (await gpuApi.requestAdapter()) !== null;
+      gpuText = gpuReady ? 'WebGPU: ready' : 'WebGPU: no GPU adapter';
+    } catch {
+      gpuText = 'WebGPU: error';
+    }
+  }
+  machineBox.replaceChildren(
+    machineChip(`CPU: ${cores || 'unknown'} cores`, 'Logical processor cores reported by the browser.'),
+    machineChip(
+      ram !== undefined ? `RAM: ${ram} GB or more` : 'RAM: not reported',
+      'The browser caps this figure, so it is a minimum, not the exact amount.',
+    ),
+    machineChip(gpuText, 'WebGPU lets the speech model use the graphics card.'),
+  );
+  machineNote.textContent = gpuReady
+    ? 'Speech and lyrics will use the GPU: noticeably faster.'
+    : 'Speech and lyrics will run on the CPU: a song can take several minutes.';
+};
+void showMachine();
+
 // ---- Models: download in advance, with a progress bar, and delete what is stored ----
 
 const progressBox = $<HTMLElement>('#progress');

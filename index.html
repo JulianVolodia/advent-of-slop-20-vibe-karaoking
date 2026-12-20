@@ -679,6 +679,15 @@
         line-height: 1.5;
         color: var(--muted);
       }
+      .machine {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin: 0 0 0.5rem;
+      }
+      .machine-note {
+        margin: 0 0 1.4rem;
+      }
       .path-icon {
         display: grid;
         place-items: center;
@@ -910,6 +919,8 @@
             <p class="landing-lead">Pick how you want to start.</p>
             <p class="hero-sub">Sing along to any song: tap each line once to time it, then sing with the words lit up.</p>
           </div>
+          <div id="machine" class="machine" aria-live="polite"></div>
+          <p id="machine-note" class="hint machine-note"></p>
           <div class="path-cards">
             <button type="button" class="path-card" data-path="mine" style="--i: 0">
               <span class="path-icon" aria-hidden="true">
