@@ -345,16 +345,32 @@ const modelCached = async (repo: string): Promise<boolean> => {
   return (await cache.keys()).some((request) => request.url.includes(repo));
 };
 
+// Each model row is: Accept, then Download, then (once verified) Downloaded & Verified and Clear.
+// Accept is per visit: it is needed before the download starts, and it is remembered only while the page is open.
+const accepted: Record<string, boolean> = {};
+
 const markDownloaded = (button: HTMLButtonElement, done: boolean, idle = 'Download'): void => {
-  button.textContent = done ? 'Downloaded' : idle;
-  button.disabled = done;
-  // Every downloaded model has its own Clear button next to Downloaded.
-  const model = button.dataset.model;
-  if (model) {
-    const clear = document.querySelector<HTMLButtonElement>(`button[data-clear-model="${model}"]`);
-    if (clear) clear.hidden = !done;
+  const model = button.dataset.model ?? '';
+  button.textContent = done ? 'Downloaded & Verified' : idle;
+  button.disabled = done || !accepted[model];
+  const accept = document.querySelector<HTMLButtonElement>(`[data-accept="${model}"]`);
+  if (accept) {
+    accept.hidden = done;
+    accept.disabled = accepted[model] === true;
+    accept.textContent = accepted[model] === true ? 'Accepted' : 'Accept';
   }
+  const clear = document.querySelector<HTMLButtonElement>(`[data-clear-model="${model}"]`);
+  if (clear) clear.hidden = !done;
 };
+
+for (const accept of document.querySelectorAll<HTMLButtonElement>('button[data-accept]')) {
+  accept.addEventListener('click', () => {
+    const model = accept.dataset.accept ?? '';
+    accepted[model] = true;
+    const download = document.querySelector<HTMLButtonElement>(`button[data-model="${model}"]`);
+    if (download) markDownloaded(download, false, download.dataset.idle ?? 'Download');
+  });
+}
 
 // Removes the files of one Hugging Face repository from the transformers.js cache.
 const clearModelFiles = async (repo: string): Promise<void> => {
@@ -437,7 +453,6 @@ for (const clear of document.querySelectorAll<HTMLButtonElement>('button[data-cl
 }
 
 // The in-browser music model: download after consent, show progress, and delete on request.
-const onnxConsent = $<HTMLInputElement>('#onnx-consent');
 const onnxDownload = $<HTMLButtonElement>('#onnx-download');
 const onnxClear = $<HTMLButtonElement>('#onnx-clear');
 const onnxState = $<HTMLElement>('#onnx-state');
@@ -445,15 +460,7 @@ const onnxProgress = $<HTMLProgressElement>('#onnx-progress');
 
 const MUSIC_IDLE = 'Download the music model';
 
-// Once the model is verified, the consent and download controls are hidden; only the status and Delete remain.
-const showMusicDownloadControls = (visible: boolean): void => {
-  const consentRow = onnxConsent.closest('label');
-  if (consentRow) consentRow.hidden = !visible;
-  onnxDownload.hidden = !visible;
-  if (!visible) onnxProgress.hidden = true;
-};
-
-// The music model is Downloaded only when its files are stored and their hashes match Hugging Face.
+// The music model is Downloaded & Verified only when its files are stored and their hashes match Hugging Face.
 const refreshOnnxState = async (): Promise<void> => {
   const stored = await onnxModelStored();
   onnxClear.hidden = !stored;
@@ -461,27 +468,20 @@ const refreshOnnxState = async (): Promise<void> => {
   if (!stored) {
     onnxState.textContent = 'not downloaded';
     markDownloaded(onnxDownload, false, MUSIC_IDLE);
-    onnxDownload.disabled = !onnxConsent.checked;
     musicReady = false;
-    showMusicDownloadControls(true);
     musicGenerate.disabled = true;
     return;
   }
   onnxState.textContent = 'checking the file hashes...';
   const result = await verifyCachedRepo(ONNX_CACHE_NAME, ONNX_REPO, MUSIC_REQUIRED_FILES);
   markDownloaded(onnxDownload, result.ok, MUSIC_IDLE);
-  onnxState.textContent = result.ok ? 'Downloaded' : `not verified: ${result.problems.slice(0, 2).join('; ')}`;
+  onnxState.textContent = result.ok ? '' : `not verified: ${result.problems.slice(0, 2).join('; ')}`;
   musicReady = result.ok;
-  showMusicDownloadControls(!result.ok);
   musicGenerate.disabled = !result.ok;
 };
 
-onnxConsent.addEventListener('change', () => {
-  void refreshOnnxState();
-});
-
 onnxDownload.addEventListener('click', () => {
-  if (!onnxConsent.checked) return;
+  if (!accepted.music) return;
   void runDownload(
     'Music model',
     onnxDownload,
