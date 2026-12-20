@@ -468,7 +468,7 @@ const onnxClear = $<HTMLButtonElement>('#onnx-clear');
 const onnxState = $<HTMLElement>('#onnx-state');
 const onnxProgress = $<HTMLProgressElement>('#onnx-progress');
 
-const MUSIC_IDLE = 'Download the music model';
+const MUSIC_IDLE = 'Download';
 
 // The music model is Downloaded & Verified only when its files are stored and their hashes match Hugging Face.
 const refreshOnnxState = async (): Promise<void> => {
