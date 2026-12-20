@@ -346,6 +346,27 @@ sampleButton.addEventListener('click', () => {
     });
 });
 
+// The track made with Suno for the "own song" path: it loads like a file picked from the disk.
+const jingleButton = $<HTMLButtonElement>('#load-jingle');
+jingleButton.addEventListener('click', () => {
+  jingleButton.disabled = true;
+  say('Loading "Jingle Bells, Jungle Ropes"...');
+  fetch('./jingle-bells-jungle-ropes.mp3')
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.blob();
+    })
+    .then((blob) => {
+      loadSong(new File([blob], 'Jingle Bells, Jungle Ropes.mp3', { type: 'audio/mpeg' }));
+    })
+    .catch((error: unknown) => {
+      say(`The song did not load: ${error instanceof Error ? error.message : String(error)}. Try again, or choose a file.`);
+    })
+    .finally(() => {
+      jingleButton.disabled = false;
+    });
+});
+
 media.addEventListener('loadedmetadata', () => {
   // Audio files play through a video element with no picture: show a slim control bar instead.
   media.classList.toggle('audio-only', media.videoWidth === 0);
