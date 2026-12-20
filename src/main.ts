@@ -384,15 +384,7 @@ const transcribeButton = $<HTMLButtonElement>('#transcribe');
 transcribeButton.addEventListener('click', () => transcribeButton.classList.remove('suggested'));
 
 transcribeButton.addEventListener('click', () => {
-  if (!modelAllowed('speech')) {
-    // Transcribing needs the speech model: point at its button in Models instead of starting a download.
-    const speechButton = document.querySelector<HTMLButtonElement>('button[data-model="speech"]');
-    speechButton?.classList.add('suggested');
-    speechButton?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setTimeout(() => speechButton?.classList.remove('suggested'), 6000);
-    say('Transcribing needs the Speech model: press Accept, then Download, in Models.');
-    return;
-  }
+  if (!requireModel('speech', 'Transcribing needs the Speech model: press Accept, then Download, in Models.')) return;
   if (currentFile === null || songKey === '') {
     say(needSongText());
     return;
@@ -503,6 +495,18 @@ const accepted: Record<string, boolean> = {};
 const modelAllowed = (model: string): boolean =>
   accepted[model] === true ||
   document.querySelector<HTMLButtonElement>(`button[data-model="${model}"]`)?.dataset.state === 'verified';
+
+// Gate for a step that needs a model. When the model is not accepted, nothing is downloaded: the page says what is
+// needed and points at that model's button in Models.
+const requireModel = (model: 'speech' | 'language', message: string): boolean => {
+  if (modelAllowed(model)) return true;
+  const button = document.querySelector<HTMLButtonElement>(`button[data-model="${model}"]`);
+  button?.classList.add('suggested');
+  button?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => button?.classList.remove('suggested'), 6000);
+  say(message);
+  return false;
+};
 
 const markDownloaded = (button: HTMLButtonElement, done: boolean, idle = 'Download'): void => {
   const model = button.dataset.model ?? '';
@@ -809,7 +813,7 @@ const lyricsFromPromptButton = $<HTMLButtonElement>('#lyrics-from-prompt');
 
 // Writes a whole song from the music prompt: the lyrics box fills in as the language model writes them.
 lyricsFromPromptButton.addEventListener('click', () => {
-  if (!modelAllowed('language')) return;
+  if (!requireModel('language', 'Writing lyrics needs the Language model: press Accept, then Download, in Models.')) return;
   const style = musicPrompt.value.trim();
   if (style === '') {
     say('Write a music style first: the lyrics are written from it.');
@@ -848,7 +852,7 @@ lyricsFromPromptButton.addEventListener('click', () => {
 });
 
 finishVerseButton.addEventListener('click', () => {
-  if (!modelAllowed('language')) return;
+  if (!requireModel('language', 'Finishing the verse needs the Language model: press Accept, then Download, in Models.')) return;
   const current = lyricsInput.value.trim();
   if (current === '') {
     say('Add some lyrics first: paste them or transcribe the song. Finish the verse adds lines after them.');
