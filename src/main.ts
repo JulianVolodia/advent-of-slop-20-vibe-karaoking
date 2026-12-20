@@ -352,6 +352,20 @@ const modelCached = async (repo: string): Promise<boolean> => {
 const markDownloaded = (button: HTMLButtonElement, done: boolean, idle = 'Download'): void => {
   button.textContent = done ? 'Downloaded' : idle;
   button.disabled = done;
+  // Every downloaded model has its own Clear button next to Downloaded.
+  const model = button.dataset.model;
+  if (model) {
+    const clear = document.querySelector<HTMLButtonElement>(`button[data-clear-model="${model}"]`);
+    if (clear) clear.hidden = !done;
+  }
+};
+
+// Removes the files of one Hugging Face repository from the transformers.js cache.
+const clearModelFiles = async (repo: string): Promise<void> => {
+  const cache = await caches.open('transformers-cache');
+  for (const request of await cache.keys()) {
+    if (request.url.includes(repo)) await cache.delete(request);
+  }
 };
 
 // Every model downloads the same way: the bar shows the progress, the files are then checked against their hashes
@@ -410,6 +424,22 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-m
 
 void refreshModelButtons();
 
+for (const clear of document.querySelectorAll<HTMLButtonElement>('button[data-clear-model]')) {
+  clear.addEventListener('click', () => {
+    const model = clear.dataset.clearModel === 'language' ? 'language' : 'speech';
+    const name = model === 'language' ? 'Language model' : 'Speech model';
+    if (!window.confirm(`Remove the downloaded ${name.toLowerCase()}? It downloads again when needed.`)) return;
+    clear.disabled = true;
+    clearModelFiles(MODEL_REPOS[model])
+      .then(() => showProgress(0, `${name} removed.`))
+      .catch((error: unknown) => showProgress(0, `${name} could not be removed: ${error instanceof Error ? error.message : String(error)}`))
+      .finally(() => {
+        clear.disabled = false;
+        void refreshModelButtons();
+      });
+  });
+}
+
 // The in-browser music model: download after consent, show progress, and delete on request.
 const onnxConsent = $<HTMLInputElement>('#onnx-consent');
 const onnxDownload = $<HTMLButtonElement>('#onnx-download');
@@ -430,6 +460,7 @@ const showMusicDownloadControls = (visible: boolean): void => {
 // The music model is Downloaded only when its files are stored and their hashes match Hugging Face.
 const refreshOnnxState = async (): Promise<void> => {
   const stored = await onnxModelStored();
+  onnxClear.hidden = !stored;
   onnxClear.disabled = !stored;
   if (!stored) {
     onnxState.textContent = 'not downloaded';

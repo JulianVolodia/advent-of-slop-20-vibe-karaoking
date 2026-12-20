@@ -39,13 +39,28 @@ def to_wav(audio) -> bytes:
     return buffer.getvalue()
 
 
+# Only these pages may call the server, and only when they reach it at 127.0.0.1:8787 or localhost:8787.
+ALLOWED_ORIGINS = {"https://julianvolodia.github.io", "http://localhost:5173", "http://127.0.0.1:5173"}
+ALLOWED_HOSTS = {"127.0.0.1:8787", "localhost:8787"}
+MAX_BODY_BYTES = 64 * 1024
+
+
 class Handler(BaseHTTPRequestHandler):
+    def _allowed(self) -> bool:
+        # DNS rebinding and foreign pages are refused by checking the Host header and the Origin header.
+        if self.headers.get("Host", "") not in ALLOWED_HOSTS:
+            self._json(403, {"error": "host not allowed"})
+            return False
+        return True
+
     def _cors(self) -> None:
-        # Only the page talks to this server; Private Network Access needs the explicit allow.
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Private-Network", "true")
+        origin = self.headers.get("Origin", "")
+        if origin in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
 
     def _json(self, status: int, body: dict) -> None:
         payload = json.dumps(body).encode()
@@ -57,22 +72,31 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def do_OPTIONS(self) -> None:
+        if not self._allowed():
+            return
         self.send_response(204)
         self._cors()
         self.end_headers()
 
     def do_GET(self) -> None:
+        if not self._allowed():
+            return
         if self.path == "/health":
             self._json(200, {"ok": True, "model": "stable-audio-3-small-music", "device": device})
         else:
             self._json(404, {"error": "not found"})
 
     def do_POST(self) -> None:
+        if not self._allowed():
+            return
         if self.path != "/generate":
             self._json(404, {"error": "not found"})
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
+            if length < 0 or length > MAX_BODY_BYTES:
+                self._json(413, {"error": "request too large"})
+                return
             request = json.loads(self.rfile.read(length) or b"{}")
             prompt = str(request.get("prompt", "")).strip()
             duration = float(request.get("duration", 30))

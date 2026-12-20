@@ -577,10 +577,12 @@
           <div class="model-row">
             <span>Speech: Whisper medium, 4-bit (about 700 MB)</span>
             <button type="button" data-model="speech">Download</button>
+            <button type="button" data-clear-model="speech" hidden>Clear</button>
           </div>
           <div class="model-row">
             <span>Language: Qwen 2.5 0.5B, 4-bit (about 800 MB)</span>
             <button type="button" data-model="language">Download</button>
+            <button type="button" data-clear-model="language" hidden>Clear</button>
           </div>
           <div class="model-row">
             <span>Music: Stable Audio 3 Small, on this computer (about 3.5 GB, licence on Hugging Face)</span>
@@ -596,7 +598,7 @@
               Download the in-browser music model (Stable Audio 3 Small, about 640 MB, Stability AI Community License, from Hugging Face)
             </label>
             <button id="onnx-download" type="button" disabled>Download the music model</button>
-            <button id="onnx-clear" type="button">Delete the music model</button>
+            <button id="onnx-clear" type="button" hidden>Clear</button>
             <progress id="onnx-progress" max="1" value="0" hidden></progress>
             <p id="onnx-state" class="hint" aria-live="polite"></p>
           </div>
