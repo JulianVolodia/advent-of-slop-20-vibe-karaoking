@@ -24,7 +24,7 @@ self.onmessage = (event: MessageEvent<Request>): void => {
 
   if (request.kind === 'transcribe') {
     // The page has already decoded the song to 16 kHz mono samples, since workers have no audio decoder.
-    transcribe(request.audio, onStatus)
+    transcribe(request.audio, onStatus, (percent) => onStatus(`Loading the speech model: ${Math.round(percent)}%`))
       .then((segments) => post({ id: request.id, type: 'segments', segments }))
       .catch((error: unknown) => post({ id: request.id, type: 'error', message: messageOf(error) }));
     return;

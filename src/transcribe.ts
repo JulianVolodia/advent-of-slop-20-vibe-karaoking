@@ -11,13 +11,14 @@ const MODEL = 'onnx-community/whisper-small';
 
 let recognizer: Promise<Recognizer> | null = null;
 
-const loadRecognizer = (onStatus: (text: string) => void): Promise<Recognizer> => {
+// onProgress gets the percentage of the file being downloaded, and that file's name.
+const loadRecognizer = (onProgress: (percent: number, file: string) => void): Promise<Recognizer> => {
   if (recognizer === null) {
     recognizer = pipeline('automatic-speech-recognition', MODEL, {
       dtype: 'q4',
       progress_callback: (info: { status?: string; file?: string; progress?: number }) => {
         if (info.status === 'progress' && typeof info.progress === 'number') {
-          onStatus(`Loading the speech model: ${Math.round(info.progress)}%`);
+          onProgress(info.progress, info.file ?? '');
         }
       },
     }) as unknown as Promise<Recognizer>;
@@ -27,6 +28,11 @@ const loadRecognizer = (onStatus: (text: string) => void): Promise<Recognizer> =
     });
   }
   return recognizer;
+};
+
+// Downloads the speech model now, without transcribing anything, so the first transcription does not wait for it.
+export const loadSpeechModel = async (onProgress: (percent: number, file: string) => void): Promise<void> => {
+  await loadRecognizer(onProgress);
 };
 
 // Whisper labels instrumental parts with words like "music" or "♪" instead of lyrics. Those are not lines to sing.
@@ -40,8 +46,12 @@ const isNoise = (text: string): boolean =>
     .every((word) => NOISE_WORD.test(word));
 
 // Transcribes the audio at url into lines with start times. Whisper's segments are phrases, so each one is a line.
-export const transcribe = async (audio: Float32Array, onStatus: (text: string) => void): Promise<Segment[]> => {
-  const asr = await loadRecognizer(onStatus);
+export const transcribe = async (
+  audio: Float32Array,
+  onStatus: (text: string) => void,
+  onProgress: (percent: number, file: string) => void,
+): Promise<Segment[]> => {
+  const asr = await loadRecognizer(onProgress);
   onStatus('Listening to the song. This can take a while for a long song.');
   const result = await asr(audio, {
     return_timestamps: true,
