@@ -656,11 +656,6 @@
           Or make one: a music prompt (instrumental, made on this computer with Stable Audio 3 Small)
           <textarea id="music-prompt" rows="2" style="min-height: 0; height: 4.2rem" placeholder="Building choral pop, cymbal swells rise from near-silence into a full layered mix; warm mid-range, many-voiced harmonies grow from soft and close to a broad blended chorus with powerful full-voice belts; gentle piano and bells open into warm strings, steady drums, and ringing cymbals; unhurried mid-tempo">Building choral pop, cymbal swells rise from near-silence into a full layered mix; warm mid-range, many-voiced harmonies grow from soft and close to a broad blended chorus with powerful full-voice belts; gentle piano and bells open into warm strings, steady drums, and ringing cymbals; unhurried mid-tempo</textarea>
         </label>
-        <div class="row">
-          <label>Seconds <input id="music-seconds" type="number" min="5" max="120" value="30" style="width: 5rem" /></label>
-          <button id="music-generate" type="button">Generate the music</button>
-        </div>
-        <p id="music-hint" class="hint">Generating needs the music model. Download it in Models first.</p>
         <label style="margin-top: 0.8rem">
           2. Get the lyrics: one line per row
           <textarea id="lyrics" rows="5" placeholder="Paste your lyrics here, or fill this box with one of the buttons below."></textarea>
@@ -675,7 +670,13 @@
           Write the lyrics from the prompt writes new lyrics from the music prompt (language model). The first use of
           each model downloads it; see Models.
         </p>
-        <p class="hint" style="margin-top: 0.8rem">3. Time the lyrics: play the song and tap each line once. Changing the lyrics later clears the timing.</p>
+        <p class="hint" style="margin-top: 0.8rem">3. Generate the music from the lyrics: the clip is as long as the lines need, and each line starts on a steady grid.</p>
+        <div class="row">
+          <label>Seconds <input id="music-seconds" type="number" min="5" max="120" value="30" style="width: 5rem" /></label>
+          <button id="music-generate" type="button">Generate the music</button>
+        </div>
+        <p id="music-hint" class="hint">Generating needs the music model. Download it in Models first.</p>
+        <p class="hint" style="margin-top: 0.8rem">4. Time the lyrics: play the song and tap each line once. Changing the lyrics later clears the timing.</p>
         <div class="row">
           <button id="to-sync" class="primary" type="button">Time the lyrics</button>
         </div>
