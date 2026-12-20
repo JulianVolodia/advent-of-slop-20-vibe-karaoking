@@ -654,6 +654,8 @@ musicGenerate.addEventListener('click', () => {
     .finally(() => {
       busy(false);
       cpuStop();
+      // The finished music leaves the step bar behind; hide it so it does not look like work still running.
+      progressBox.hidden = true;
       refreshMusicState();
     });
 });
