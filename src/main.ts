@@ -1105,6 +1105,8 @@ for (const name of ['pause', 'ended', 'seeked'] as const) {
   media.addEventListener(name, () => {
     cancelAnimationFrame(raf);
     frame();
+    // A seek can finish while the song is still playing (clicking a line does this): the highlight must keep moving then.
+    if (!media.paused && !media.ended) loop();
     if (!syncView.hidden) renderSync();
   });
 }
