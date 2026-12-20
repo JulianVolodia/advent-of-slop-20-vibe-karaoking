@@ -126,7 +126,7 @@ sampleButton.addEventListener('click', () => {
       return response.blob();
     })
     .then((blob) => {
-      loadSong(new File([blob], 'Jingle Bells, Jungle Ropes.mp3', { type: 'audio/mpeg' }));
+      loadSong(new File([blob], 'Jungle Ropes.mp3', { type: 'audio/mpeg' }));
     })
     .catch((error: unknown) => {
       say(`The sample did not load: ${error instanceof Error ? error.message : String(error)}`);
