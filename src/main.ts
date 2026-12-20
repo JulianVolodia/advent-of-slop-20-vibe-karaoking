@@ -627,13 +627,22 @@ onnxClear.addEventListener('click', () => {
 void refreshOnnxState();
 
 // The clip is made in this browser and loads into the player like a file picked from the disk.
+// The grid the lyrics are placed on: a short intro, then one line every LINE_SECONDS.
+const INTRO_SECONDS = 4;
+const LINE_SECONDS = 2.6;
+const gridStarts = (count: number): number[] => Array.from({ length: count }, (_, i) => INTRO_SECONDS + i * LINE_SECONDS);
+const gridLength = (count: number): number => Math.min(120, Math.ceil(INTRO_SECONDS + count * LINE_SECONDS + 2));
+
 musicGenerate.addEventListener('click', () => {
   const prompt = musicPrompt.value.trim();
   if (prompt === '') {
     say('Write a music prompt first.');
     return;
   }
-  const seconds = Math.min(120, Math.max(5, Number(musicSeconds.value) || 30));
+  // With lyrics in the box, the clip is as long as they need, and each line starts on a steady grid in it.
+  const written = parseLyrics(lyricsInput.value);
+  const seconds = written.length > 0 ? gridLength(written.length) : Math.min(120, Math.max(5, Number(musicSeconds.value) || 30));
+  musicSeconds.value = String(seconds);
   busy(true);
   say(`Generating ${seconds} s of music. The first clip takes longer, while the model loads.`);
   cpuStart('Making the music');
@@ -646,7 +655,15 @@ musicGenerate.addEventListener('click', () => {
   })
     .then((blob) => {
       loadSong(new File([blob], 'Generated music.wav', { type: 'audio/wav' }));
-      say('Music ready. It is loaded as the song. Next: step 2, the lyrics.');
+      if (written.length === 0) {
+        say('Music ready. It is loaded as the song. Next: step 2, the lyrics.');
+        return;
+      }
+      // The lines are placed on the grid and saved with this song, so the singing view is in step with the music.
+      const starts = gridStarts(written.length);
+      lines = written.map((line, i) => ({ text: line.text, start: starts[i] ?? null }));
+      save();
+      say(`Music ready. The ${written.length} lines start every ${LINE_SECONDS} s on the grid. Press Time the lyrics to adjust them.`);
     })
     .catch((error: unknown) => {
       say(`The music was not made: ${error instanceof Error ? error.message : String(error)}`);
