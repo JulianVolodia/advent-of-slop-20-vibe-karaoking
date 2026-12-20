@@ -551,7 +551,7 @@
           <label>Seconds <input id="music-seconds" type="number" min="5" max="120" value="30" style="width: 5rem" /></label>
           <button id="music-generate" type="button">Generate the music</button>
         </div>
-        <p id="music-hint" class="hint">Needs the music server on this computer: see Models.</p>
+        <p id="music-hint" class="hint">Needs the music model: download it in Models first.</p>
         <label style="margin-top: 0.8rem">
           2. Lyrics: one line per row
           <textarea id="lyrics" rows="5" placeholder="Paste the lyrics here, or fill them in with the buttons below."></textarea>
@@ -586,11 +586,6 @@
           </div>
           <div class="model-row">
             <span>Music: Stable Audio 3 Small, on this computer (about 3.5 GB, licence on Hugging Face)</span>
-            <span id="music-state" class="hint"></span>
-          </div>
-          <div class="row">
-            <button id="music-check" type="button">Check the music server</button>
-            <button id="clear-cache" type="button">Clear speech and language caches</button>
           </div>
           <div class="model-row" id="onnx-block">
             <label>

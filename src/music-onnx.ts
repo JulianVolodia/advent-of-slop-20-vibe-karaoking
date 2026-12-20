@@ -6,6 +6,7 @@
 
 import * as ort from 'onnxruntime-web/wasm';
 import { PreTrainedTokenizer } from '@huggingface/transformers';
+import { createModelLoader } from './model-loader';
 
 export const ONNX_REPO = 'lsb/stable-audio-3-small-music-onnx';
 const BASE_URL = `https://huggingface.co/${ONNX_REPO}/resolve/main/`;
@@ -52,8 +53,25 @@ export interface OnnxEngine {
   decoder: ort.InferenceSession;
 }
 
-// Each graph's session creation is the heavy step; the engine is built once and reused until clearOnnxModel().
-let engineReady: Promise<OnnxEngine> | null = null;
+// The music engine has its own loader: built once from the cached weights, freed on its own, and it shares no state
+// with the speech or language models. Creating the sessions is the heavy step, so the engine is kept until unloaded.
+const musicLoader = createModelLoader<OnnxEngine>(
+  'music',
+  async () => {
+    const cache = await openCache();
+    const read: ReadFile = async (rel) => {
+      const hit = await cache.match(BASE_URL + rel);
+      if (!hit) throw new Error(`${rel} is not downloaded yet`);
+      return hit.blob();
+    };
+    return createOnnxEngine(read);
+  },
+  async (engine) => {
+    for (const session of [engine.textEncoder, engine.numberConditioner, engine.dit, engine.decoder]) {
+      await session.release();
+    }
+  },
+);
 
 const configureOrt = (): void => {
   const isolated = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated;
@@ -130,7 +148,7 @@ export const downloadOnnxModel = async (onProgress: (progress: OnnxDownloadProgr
     COMPLETE_KEY,
     new Response(JSON.stringify({ files: [...smallFiles, ...chunkNames], at: new Date().toISOString() })),
   );
-  engineReady = null;
+  await musicLoader.unload();
 };
 
 // True once downloadOnnxModel() has finished for every file.
@@ -142,18 +160,7 @@ export const onnxModelStored = async (): Promise<boolean> => {
 
 // Deletes the cached weights and frees the sessions loaded from them.
 export const clearOnnxModel = async (): Promise<void> => {
-  const pending = engineReady;
-  engineReady = null;
-  if (pending) {
-    try {
-      const engine = await pending;
-      for (const session of [engine.textEncoder, engine.numberConditioner, engine.dit, engine.decoder]) {
-        await session.release();
-      }
-    } catch {
-      // A failed load has nothing to free.
-    }
-  }
+  await musicLoader.unload();
   if (typeof caches !== 'undefined') await caches.delete(ONNX_CACHE_NAME);
 };
 
@@ -198,25 +205,6 @@ export const createOnnxEngine = async (read: ReadFile): Promise<OnnxEngine> => {
   const dit = await createSession(read, 'dit_q4');
   const decoder = await createSession(read, 'decoder_q4');
   return { tokenizer, textEncoder, numberConditioner, dit, decoder };
-};
-
-// The browser engine: weights from Cache Storage, loaded once and kept until clearOnnxModel().
-const browserEngine = (): Promise<OnnxEngine> => {
-  if (!engineReady) {
-    engineReady = (async () => {
-      const cache = await openCache();
-      const read: ReadFile = async (rel) => {
-        const hit = await cache.match(BASE_URL + rel);
-        if (!hit) throw new Error(`${rel} is not downloaded yet`);
-        return hit.blob();
-      };
-      return createOnnxEngine(read);
-    })();
-    engineReady.catch(() => {
-      engineReady = null;
-    });
-  }
-  return engineReady;
 };
 
 // ---------- Sampling ----------
@@ -450,6 +438,6 @@ export const generateOnnxMusic = async (
   onStep: (step: number, total: number) => void,
 ): Promise<Blob> => {
   if (!(await onnxModelStored())) throw new Error('The music model is not downloaded yet');
-  const engine = await browserEngine();
+  const engine = await musicLoader.load();
   return generateWithEngine(engine, prompt, seconds, onStep);
 };

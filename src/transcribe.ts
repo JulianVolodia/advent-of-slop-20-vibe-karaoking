@@ -1,6 +1,7 @@
 // Speech to text in the browser: Whisper (medium, multilingual) through transformers.js. The model is downloaded once
 // from the Hugging Face hub and cached by the browser. The song is read from the local file and never uploaded.
 import { pipeline } from '@huggingface/transformers';
+import { createModelLoader } from './model-loader';
 
 export type Segment = { text: string; start: number };
 
@@ -9,26 +10,24 @@ type Recognizer = (audio: Float32Array, options: Record<string, unknown>) => Pro
 
 const MODEL = 'onnx-community/whisper-medium-ONNX';
 
-let recognizer: Promise<Recognizer> | null = null;
-
-// onProgress gets the percentage of the file being downloaded, and that file's name.
-const loadRecognizer = (onProgress: (percent: number, file: string) => void): Promise<Recognizer> => {
-  if (recognizer === null) {
-    recognizer = pipeline('automatic-speech-recognition', MODEL, {
+// The speech model has its own loader: it is loaded once, freed on its own, and never shares state with the others.
+const speechLoader = createModelLoader<Recognizer>(
+  'speech',
+  (onProgress) =>
+    pipeline('automatic-speech-recognition', MODEL, {
       dtype: 'q4',
       progress_callback: (info: { status?: string; file?: string; progress?: number }) => {
         if (info.status === 'progress' && typeof info.progress === 'number') {
           onProgress(info.progress, info.file ?? '');
         }
       },
-    }) as unknown as Promise<Recognizer>;
-    // A failed load must not stay cached, or every later try would fail the same way.
-    recognizer.catch(() => {
-      recognizer = null;
-    });
-  }
-  return recognizer;
-};
+    }) as unknown as Promise<Recognizer>,
+  (recognizer) => (recognizer as unknown as { dispose?: () => Promise<void> }).dispose?.(),
+);
+
+// onProgress gets the percentage of the file being downloaded, and that file's name.
+const loadRecognizer = (onProgress: (percent: number, file: string) => void): Promise<Recognizer> =>
+  speechLoader.load(onProgress);
 
 // Downloads the speech model now, without transcribing anything, so the first transcription does not wait for it.
 export const loadSpeechModel = async (onProgress: (percent: number, file: string) => void): Promise<void> => {
@@ -36,13 +35,7 @@ export const loadSpeechModel = async (onProgress: (percent: number, file: string
 };
 
 // Frees the speech model from memory, so that the language model can be loaded in its place.
-export const unloadSpeechModel = async (): Promise<void> => {
-  const current = recognizer;
-  recognizer = null;
-  if (current === null) return;
-  const loaded = await current.catch(() => null);
-  if (loaded !== null) await (loaded as unknown as { dispose?: () => Promise<void> }).dispose?.();
-};
+export const unloadSpeechModel = (): Promise<void> => speechLoader.unload();
 
 // Whisper labels instrumental parts with words like "music" or "♪" instead of lyrics. Those are not lines to sing.
 const NOISE_WORD = /^(music|muzyka|instrumental|applause|silence|oklaski|cisza)$/i;

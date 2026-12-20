@@ -1,6 +1,7 @@
 // Finishing a verse in the browser: a small instruction-tuned language model (Qwen2.5 0.5B, 4-bit) through
 // transformers.js. The model is downloaded once and cached by the browser. Nothing is sent to a server.
 import { pipeline, TextStreamer } from '@huggingface/transformers';
+import { createModelLoader } from './model-loader';
 
 type Message = { role: 'system' | 'user' | 'assistant'; content: string };
 type Generator = ((messages: Message[], options: Record<string, unknown>) => Promise<{ generated_text: Message[] | string }[]>) & {
@@ -9,25 +10,23 @@ type Generator = ((messages: Message[], options: Record<string, unknown>) => Pro
 
 const MODEL = 'onnx-community/Qwen2.5-0.5B-Instruct';
 
-let generator: Promise<Generator> | null = null;
-
-const loadGenerator = (onProgress: (percent: number, file: string) => void): Promise<Generator> => {
-  if (generator === null) {
-    generator = pipeline('text-generation', MODEL, {
+// The language model has its own loader: it is loaded once, freed on its own, and never shares state with the others.
+const languageLoader = createModelLoader<Generator>(
+  'language',
+  (onProgress) =>
+    pipeline('text-generation', MODEL, {
       dtype: 'q4',
       progress_callback: (info: { status?: string; file?: string; progress?: number }) => {
         if (info.status === 'progress' && typeof info.progress === 'number') {
           onProgress(info.progress, info.file ?? '');
         }
       },
-    }) as unknown as Promise<Generator>;
-    // A failed load must not stay cached, or every later try would fail the same way.
-    generator.catch(() => {
-      generator = null;
-    });
-  }
-  return generator;
-};
+    }) as unknown as Promise<Generator>,
+  (generator) => (generator as unknown as { dispose?: () => Promise<void> }).dispose?.(),
+);
+
+const loadGenerator = (onProgress: (percent: number, file: string) => void): Promise<Generator> =>
+  languageLoader.load(onProgress);
 
 // Downloads the language model now, without writing anything, so the first verse does not wait for it.
 export const loadLanguageModel = async (onProgress: (percent: number, file: string) => void): Promise<void> => {
@@ -35,13 +34,7 @@ export const loadLanguageModel = async (onProgress: (percent: number, file: stri
 };
 
 // Frees the language model from memory, so that the speech model can be loaded in its place.
-export const unloadLanguageModel = async (): Promise<void> => {
-  const current = generator;
-  generator = null;
-  if (current === null) return;
-  const loaded = await current.catch(() => null);
-  if (loaded !== null) await (loaded as unknown as { dispose?: () => Promise<void> }).dispose?.();
-};
+export const unloadLanguageModel = (): Promise<void> => languageLoader.unload();
 
 // Turns raw model text into clean lyric lines: one per line, no numbering, no blanks.
 export const cleanLines = (text: string): string[] =>

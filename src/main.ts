@@ -2,7 +2,6 @@
 // Everything runs in this browser. The song is read from a local file and never uploaded anywhere.
 
 import { finishVerseInWorker, loadModelInWorker, transcribeInWorker } from './worker-client';
-import { generateMusic, musicServerStatus } from './music-model';
 import { clearOnnxModel, downloadOnnxModel, generateOnnxMusic, ONNX_CACHE_NAME, ONNX_REPO, onnxModelStored } from './music-onnx';
 import { verifyCachedRepo, type VerifyResult } from './verify';
 import { buildMelody, renderMelody } from './melody';
@@ -61,8 +60,6 @@ const say = (text: string): void => {
   message.textContent = text;
 };
 
-// Whether the music server on this computer answered the last check; null when it did not.
-let musicDevice: string | null = null;
 // True only when the in-browser music model is downloaded and its hashes match.
 let musicReady = false;
 
@@ -289,13 +286,10 @@ melodyButton.addEventListener('click', () => {
 const progressBox = $<HTMLElement>('#progress');
 const progressFill = $<HTMLElement>('#progress-fill');
 const progressLabel = $<HTMLElement>('#progress-label');
-const musicState = $<HTMLElement>('#music-state');
-const musicCheck = $<HTMLButtonElement>('#music-check');
 const musicGenerate = $<HTMLButtonElement>('#music-generate');
 const musicPrompt = $<HTMLTextAreaElement>('#music-prompt');
 const musicSeconds = $<HTMLInputElement>('#music-seconds');
 const musicHint = $<HTMLElement>('#music-hint');
-const clearCache = $<HTMLButtonElement>('#clear-cache');
 
 const showProgress = (percent: number, label: string): void => {
   progressBox.hidden = false;
@@ -303,14 +297,11 @@ const showProgress = (percent: number, label: string): void => {
   progressLabel.textContent = label;
 };
 
-// Whether the music server on this computer answers, and on which device it runs.
-const refreshMusicState = async (): Promise<void> => {
-  const device = await musicServerStatus();
-  musicDevice = device;
-  musicState.textContent = musicReady ? 'ready in this browser' : 'model not downloaded';
+// Generate is enabled once the music model is downloaded and its hashes match.
+const refreshMusicState = (): void => {
   musicHint.textContent = musicReady
     ? 'The generated clip replaces the song loaded now.'
-    : 'Generate the music needs the music model: download it in Models first.';
+    : 'Generating needs the music model: download it in Models first.';
   musicGenerate.disabled = working || !musicReady;
 };
 
@@ -515,11 +506,7 @@ onnxClear.addEventListener('click', () => {
 
 void refreshOnnxState();
 
-musicCheck.addEventListener('click', () => {
-  void refreshMusicState();
-});
-
-// The clip is made by the server on this computer and loads into the player like a file picked from the disk.
+// The clip is made in this browser and loads into the player like a file picked from the disk.
 musicGenerate.addEventListener('click', () => {
   const prompt = musicPrompt.value.trim();
   if (prompt === '') {
@@ -541,21 +528,11 @@ musicGenerate.addEventListener('click', () => {
     })
     .finally(() => {
       busy(false);
-      void refreshMusicState();
+      refreshMusicState();
     });
 });
 
-clearCache.addEventListener('click', () => {
-  // The speech and language models are kept by transformers.js in this cache. Models already loaded in this tab
-  // stay in memory until the page is reloaded.
-  if (!window.confirm('Delete the downloaded speech and language models? They download again the next time they are needed.')) return;
-  void caches.delete('transformers-cache').then((deleted) => {
-    showProgress(0, deleted ? 'Speech and language caches cleared. Reload the page to load them again.' : 'Nothing to clear.');
-    void refreshModelButtons();
-  });
-});
-
-void refreshMusicState();
+refreshMusicState();
 
 // Adds the next lines of the lyrics written by a small language model. They go after the text in the box, and any
 // timing saved for the old text stops matching, so the lyrics are timed again from the start.
