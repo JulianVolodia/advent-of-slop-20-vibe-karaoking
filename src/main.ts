@@ -3,6 +3,8 @@
 
 import { finishVerseInWorker, loadModelInWorker, transcribeInWorker } from './worker-client';
 import { generateMusic, musicServerStatus } from './music-model';
+import { clearOnnxModel, downloadOnnxModel, generateOnnxMusic, ONNX_CACHE_NAME, ONNX_REPO, onnxModelStored } from './music-onnx';
+import { verifyCachedRepo, type VerifyResult } from './verify';
 import { buildMelody, renderMelody } from './melody';
 
 type Line = { text: string; start: number | null };
@@ -61,6 +63,8 @@ const say = (text: string): void => {
 
 // Whether the music server on this computer answered the last check; null when it did not.
 let musicDevice: string | null = null;
+// True only when the in-browser music model is downloaded and its hashes match.
+let musicReady = false;
 
 // While one slow job runs (transcribing, finishing the verse, melody, music, loading), the other jobs and the
 // lyrics box wait, so one job cannot overwrite what another is writing.
@@ -70,7 +74,7 @@ const busy = (on: boolean): void => {
   for (const button of [transcribeButton, finishVerseButton, melodyButton, toSyncButton, stableButton, sampleButton]) {
     button.disabled = on;
   }
-  musicGenerate.disabled = on || musicDevice === null;
+  musicGenerate.disabled = on || !musicReady;
   fileInput.disabled = on;
   lyricsInput.readOnly = on;
 };
@@ -303,29 +307,172 @@ const showProgress = (percent: number, label: string): void => {
 const refreshMusicState = async (): Promise<void> => {
   const device = await musicServerStatus();
   musicDevice = device;
-  musicState.textContent = device === null ? 'server not running' : `server running on ${device}`;
-  musicHint.textContent =
-    device === null
-      ? 'Generate the music is off: start tools/stable-audio-server.py on this computer, then press Check the music server.'
-      : 'The generated clip replaces the song loaded now.';
-  musicGenerate.disabled = working || device === null;
+  musicState.textContent = musicReady ? 'ready in this browser' : 'model not downloaded';
+  musicHint.textContent = musicReady
+    ? 'The generated clip replaces the song loaded now.'
+    : 'Generate the music needs the music model: download it in Models first.';
+  musicGenerate.disabled = working || !musicReady;
 };
 
 // Speech and language models: the worker downloads them, and the bar follows the file being downloaded.
+// A model counts as downloaded when transformers.js has stored files from its Hugging Face repository.
+const MODEL_REPOS: Record<'speech' | 'language', string> = {
+  speech: 'onnx-community/whisper-medium-ONNX',
+  language: 'onnx-community/Qwen2.5-0.5B-Instruct',
+};
+
+// The files each model needs before it counts as downloaded.
+const REQUIRED_FILES: Record<'speech' | 'language', string[]> = {
+  speech: ['onnx/encoder_model_q4.onnx', 'onnx/decoder_model_merged_q4.onnx', 'tokenizer.json', 'config.json'],
+  language: ['onnx/model_q4.onnx', 'tokenizer.json', 'config.json'],
+};
+
+const MUSIC_REQUIRED_FILES = [
+  'onnx/dit_q4.onnx',
+  'onnx/dit_q4_chunk_0.data',
+  'onnx/dit_q4_chunk_1.data',
+  'onnx/dit_q4_chunk_2.data',
+  'onnx/dit_q4_chunk_3.data',
+  'onnx/text_encoder_q4.onnx',
+  'onnx/text_encoder_q4_chunk_0.data',
+  'onnx/text_encoder_q4_chunk_1.data',
+  'onnx/text_encoder_q4_chunk_2.data',
+  'onnx/decoder_q4.onnx',
+  'onnx/decoder_q4_chunk_0.data',
+  'onnx/number_conditioner.onnx',
+  'tokenizer/tokenizer.json',
+];
+
+const modelCached = async (repo: string): Promise<boolean> => {
+  if (typeof caches === 'undefined') return false;
+  const cache = await caches.open('transformers-cache');
+  return (await cache.keys()).some((request) => request.url.includes(repo));
+};
+
+const markDownloaded = (button: HTMLButtonElement, done: boolean, idle = 'Download'): void => {
+  button.textContent = done ? 'Downloaded' : idle;
+  button.disabled = done;
+};
+
+// Every model downloads the same way: the bar shows the progress, the files are then checked against their hashes
+// on Hugging Face, and only a verified model is marked Downloaded.
+type Download = (onProgress: (percent: number, file: string) => void) => Promise<void>;
+
+const runDownload = async (
+  name: string,
+  button: HTMLButtonElement,
+  idle: string,
+  download: Download,
+  verify: () => Promise<VerifyResult>,
+): Promise<void> => {
+  button.disabled = true;
+  showProgress(0, `${name}: starting...`);
+  try {
+    await download((percent, file) => showProgress(percent, `${name}: ${file} ${percent.toFixed(0)}%`));
+    showProgress(100, `${name}: checking the file hashes...`);
+    const result = await verify();
+    if (!result.ok) throw new Error(result.problems.slice(0, 3).join('; '));
+    markDownloaded(button, true, idle);
+    showProgress(100, `${name}: downloaded and verified`);
+  } catch (error) {
+    markDownloaded(button, false, idle);
+    showProgress(0, `${name} not verified: ${error instanceof Error ? error.message : String(error)}`);
+  }
+};
+
+// On load, a model is shown as Downloaded only when its files are stored and their hashes match.
+const refreshModelButtons = async (): Promise<void> => {
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-model]')) {
+    const model = button.dataset.model === 'language' ? 'language' : 'speech';
+    if (!(await modelCached(MODEL_REPOS[model]))) {
+      markDownloaded(button, false);
+      continue;
+    }
+    button.textContent = 'Checking...';
+    const result = await verifyCachedRepo('transformers-cache', MODEL_REPOS[model], REQUIRED_FILES[model]);
+    markDownloaded(button, result.ok);
+  }
+};
+
 for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-model]')) {
   button.addEventListener('click', () => {
     const model = button.dataset.model === 'language' ? 'language' : 'speech';
     const name = model === 'language' ? 'Language model' : 'Speech model';
-    button.disabled = true;
-    showProgress(0, `${name}: starting...`);
-    loadModelInWorker(model, (percent, file) => showProgress(percent, `${name}: ${file} ${percent.toFixed(0)}%`))
-      .then(() => showProgress(100, `${name}: ready`))
-      .catch((error: unknown) => showProgress(0, `${name} failed: ${error instanceof Error ? error.message : String(error)}`))
-      .finally(() => {
-        button.disabled = false;
-      });
+    void runDownload(
+      name,
+      button,
+      'Download',
+      (onProgress) => loadModelInWorker(model, onProgress),
+      () => verifyCachedRepo('transformers-cache', MODEL_REPOS[model], REQUIRED_FILES[model]),
+    );
   });
 }
+
+void refreshModelButtons();
+
+// The in-browser music model: download after consent, show progress, and delete on request.
+const onnxConsent = $<HTMLInputElement>('#onnx-consent');
+const onnxDownload = $<HTMLButtonElement>('#onnx-download');
+const onnxClear = $<HTMLButtonElement>('#onnx-clear');
+const onnxState = $<HTMLElement>('#onnx-state');
+const onnxProgress = $<HTMLProgressElement>('#onnx-progress');
+
+const MUSIC_IDLE = 'Download the music model';
+
+// The music model is Downloaded only when its files are stored and their hashes match Hugging Face.
+const refreshOnnxState = async (): Promise<void> => {
+  const stored = await onnxModelStored();
+  onnxClear.disabled = !stored;
+  if (!stored) {
+    onnxState.textContent = 'not downloaded';
+    markDownloaded(onnxDownload, false, MUSIC_IDLE);
+    onnxDownload.disabled = !onnxConsent.checked;
+    musicReady = false;
+    musicGenerate.disabled = true;
+    return;
+  }
+  onnxState.textContent = 'checking the file hashes...';
+  const result = await verifyCachedRepo(ONNX_CACHE_NAME, ONNX_REPO, MUSIC_REQUIRED_FILES);
+  markDownloaded(onnxDownload, result.ok, MUSIC_IDLE);
+  onnxState.textContent = result.ok ? 'downloaded and verified' : `not verified: ${result.problems.slice(0, 2).join('; ')}`;
+  musicReady = result.ok;
+  musicGenerate.disabled = !result.ok;
+};
+
+onnxConsent.addEventListener('change', () => {
+  void refreshOnnxState();
+});
+
+onnxDownload.addEventListener('click', () => {
+  if (!onnxConsent.checked) return;
+  void runDownload(
+    'Music model',
+    onnxDownload,
+    MUSIC_IDLE,
+    (onProgress) =>
+      downloadOnnxModel((progress) => {
+        const fraction = progress.total > 0 ? progress.loaded / progress.total : 0;
+        onProgress(fraction * 100, progress.file);
+      }),
+    () => verifyCachedRepo(ONNX_CACHE_NAME, ONNX_REPO, MUSIC_REQUIRED_FILES),
+  ).finally(() => {
+    void refreshOnnxState();
+  });
+});
+
+onnxClear.addEventListener('click', () => {
+  if (!window.confirm('Remove the downloaded music model? It is about 640 MB and downloads again when needed.')) return;
+  onnxClear.disabled = true;
+  clearOnnxModel()
+    .catch((error: unknown) => {
+      onnxState.textContent = `Could not remove it: ${error instanceof Error ? error.message : String(error)}`;
+    })
+    .finally(() => {
+      void refreshOnnxState();
+    });
+});
+
+void refreshOnnxState();
 
 musicCheck.addEventListener('click', () => {
   void refreshMusicState();
@@ -341,13 +488,15 @@ musicGenerate.addEventListener('click', () => {
   const seconds = Math.min(120, Math.max(5, Number(musicSeconds.value) || 30));
   busy(true);
   say(`Generating ${seconds} s of music. The first clip takes longer, while the model loads.`);
-  generateMusic(prompt, seconds)
+  generateOnnxMusic(prompt, seconds, (step, total) => {
+    showProgress((step / total) * 100, `Music: step ${step} of ${total}`);
+  })
     .then((blob) => {
       loadSong(new File([blob], 'Generated music.wav', { type: 'audio/wav' }));
       say('Music ready. It is loaded as the song. Next: step 2, the lyrics.');
     })
     .catch((error: unknown) => {
-      say(`The music was not made: ${error instanceof Error ? error.message : String(error)}. Is tools/stable-audio-server.py running?`);
+      say(`The music was not made: ${error instanceof Error ? error.message : String(error)}`);
     })
     .finally(() => {
       busy(false);
@@ -361,6 +510,7 @@ clearCache.addEventListener('click', () => {
   if (!window.confirm('Delete the downloaded speech and language models? They download again the next time they are needed.')) return;
   void caches.delete('transformers-cache').then((deleted) => {
     showProgress(0, deleted ? 'Speech and language caches cleared. Reload the page to load them again.' : 'Nothing to clear.');
+    void refreshModelButtons();
   });
 });
 

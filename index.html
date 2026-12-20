@@ -590,6 +590,16 @@
             <button id="music-check" type="button">Check the music server</button>
             <button id="clear-cache" type="button">Clear speech and language caches</button>
           </div>
+          <div class="model-row" id="onnx-block">
+            <label>
+              <input id="onnx-consent" type="checkbox" />
+              Download the in-browser music model (Stable Audio 3 Small, about 640 MB, Stability AI Community License, from Hugging Face)
+            </label>
+            <button id="onnx-download" type="button" disabled>Download the music model</button>
+            <button id="onnx-clear" type="button">Delete the music model</button>
+            <progress id="onnx-progress" max="1" value="0" hidden></progress>
+            <p id="onnx-state" class="hint" aria-live="polite"></p>
+          </div>
           <div id="progress" class="progress" hidden><i id="progress-fill"></i></div>
           <p id="progress-label" class="hint"></p>
         </div>
