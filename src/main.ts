@@ -424,7 +424,7 @@ const acceptModel = (button: HTMLButtonElement): void => {
   // Debounce: the button stays off for one second, so a second click right after Accept cannot start the download.
   button.disabled = true;
   window.setTimeout(() => {
-    if (button.dataset.state !== 'verified' && !button.textContent?.includes('ing')) button.disabled = false;
+    if (button.dataset.state !== 'verified') button.disabled = false;
   }, 1000);
 };
 
