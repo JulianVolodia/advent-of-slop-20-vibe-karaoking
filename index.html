@@ -506,12 +506,14 @@
           grid-column: 2;
           min-width: 0;
         }
-        main > #player {
+        main > #side {
           grid-column: 1;
           grid-row: 1 / span 40;
           position: sticky;
           top: 13rem;
         }
+        .activity { margin-top: 1rem; font-size: 0.85rem; max-height: 14rem; overflow-y: auto; }
+        .activity p { margin: 0.2rem 0; }
         #player #media {
           width: 100%;
         }
@@ -607,9 +609,12 @@
         </div>
       </section>
 
-      <div id="player" class="player" hidden>
-        <video id="media" controls playsinline></video>
-      </div>
+      <aside id="side">
+        <div id="player" class="player" hidden>
+          <video id="media" controls playsinline></video>
+        </div>
+        <div id="activity" class="activity" aria-live="polite"></div>
+      </aside>
 
       <section id="sync" class="panel" hidden>
         <p class="hint">

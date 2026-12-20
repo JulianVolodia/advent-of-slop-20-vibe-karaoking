@@ -56,8 +56,22 @@ const show = (view: View): void => {
   if (view === 'sing') renderSing();
 };
 
+// The left column under the player shows what is happening, newest first, with the time.
+const activity = $<HTMLElement>('#activity');
+let lastActivity = '';
+
+const logActivity = (text: string): void => {
+  if (text.trim() === '' || text === lastActivity) return;
+  lastActivity = text;
+  const line = document.createElement('p');
+  line.textContent = `${new Date().toLocaleTimeString()}  ${text}`;
+  activity.prepend(line);
+  while (activity.children.length > 12) activity.lastElementChild?.remove();
+};
+
 const say = (text: string): void => {
   message.textContent = text;
+  logActivity(text);
 };
 
 // True only when the in-browser music model is downloaded and its hashes match.
@@ -295,6 +309,8 @@ const showProgress = (percent: number, label: string): void => {
   progressBox.hidden = false;
   progressFill.style.width = `${Math.min(100, Math.max(0, percent)).toFixed(1)}%`;
   progressLabel.textContent = label;
+  // Percentages change many times a second; the log keeps only the step, not each percentage.
+  logActivity(label.replace(/\s*\d+%$/, ''));
 };
 
 // Generate is enabled once the music model is downloaded and its hashes match.
