@@ -3,3 +3,6 @@ minimumReleaseAge: 10080
 
 allowBuilds:
   esbuild: true
+  # Native install scripts the browser build does not need.
+  onnxruntime-node: false
+  protobufjs: false

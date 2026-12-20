@@ -196,6 +196,45 @@ toSyncButton.addEventListener('click', () => {
   show('sync');
 });
 
+// Whisper fills in the lyrics and their start times. They are stored as the saved timing for this song, so
+// "Time the lyrics" picks them up and only needs the final check.
+const transcribeButton = $<HTMLButtonElement>('#transcribe');
+
+transcribeButton.addEventListener('click', () => {
+  if (objectUrl === null || songKey === '') {
+    say('Choose a song first.');
+    return;
+  }
+  const key = songKey;
+  const url = objectUrl;
+  transcribeButton.disabled = true;
+  say('Starting the transcription...');
+  // The speech library is loaded only when it is first needed, so the rest of the page stays small.
+  void import('./transcribe')
+    .then(({ transcribe }) => transcribe(url, say))
+    .then((segments) => {
+      if (segments.length === 0) {
+        say('Nothing was heard in this song. Paste the lyrics instead.');
+        return;
+      }
+      const text = segments.map((segment) => segment.text).join('\n');
+      lyricsInput.value = text;
+      const saved: Saved = { lyrics: text, starts: segments.map((segment) => segment.start) };
+      try {
+        localStorage.setItem(key, JSON.stringify(saved));
+      } catch {
+        // Storage is full or turned off: the timing lasts only until the page is reloaded.
+      }
+      say(`Transcribed ${segments.length} lines. Check the text, then press Time the lyrics.`);
+    })
+    .catch((error: unknown) => {
+      say(`Transcription failed: ${error instanceof Error ? error.message : String(error)}`);
+    })
+    .finally(() => {
+      transcribeButton.disabled = false;
+    });
+});
+
 const tap = (): void => {
   const index = firstUntimed();
   const line = lines[index];
