@@ -627,11 +627,76 @@
         background: rgba(58, 33, 120, 0.6);
       }
       /* Landing: three path cards. They ease in one after another on load, lift on hover and press in. */
+      .hero {
+        margin: 0 0 1.6rem;
+      }
       .landing-lead {
-        margin: 0 0 1rem;
-        font-size: 1.05rem;
-        font-weight: 600;
+        margin: 0 0 0.45rem;
+        font-size: 1.25rem;
+        font-weight: 700;
         color: var(--ink);
+      }
+      .hero-sub {
+        margin: 0;
+        max-width: 38rem;
+        font-size: 1rem;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      .path-icon {
+        display: grid;
+        place-items: center;
+        width: 2.8rem;
+        height: 2.8rem;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--hot), var(--gold));
+        box-shadow: 0 0 22px -4px rgba(255, 79, 154, 0.7);
+      }
+      .path-icon svg {
+        width: 1.4rem;
+        height: 1.4rem;
+        fill: none;
+        stroke: #120a24;
+        stroke-width: 2.2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .path-icon svg path[fill] {
+        fill: #120a24;
+        stroke: none;
+      }
+      .path-go {
+        margin-top: auto;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--hot);
+      }
+      .how {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem 1.1rem;
+        margin: 1.8rem 0 0;
+        padding: 0;
+        list-style: none;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      .how li {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+      }
+      .how span {
+        display: inline-grid;
+        place-items: center;
+        width: 1.55rem;
+        height: 1.55rem;
+        border-radius: 50%;
+        border: 1px solid var(--line);
+        background: var(--panel-2);
+        color: var(--gold);
+        font-weight: 800;
+        font-size: 0.8rem;
       }
       .path-cards {
         display: grid;
@@ -648,8 +713,8 @@
         flex-direction: column;
         align-items: flex-start;
         gap: 0.55rem;
-        min-height: 10rem;
-        padding: 1.15rem 1.25rem;
+        min-height: 15rem;
+        padding: 1.35rem 1.4rem 1.2rem;
         border: 1px solid var(--line);
         border-radius: var(--radius);
         background: linear-gradient(180deg, var(--panel-2) 0%, var(--panel) 70%);
@@ -756,7 +821,17 @@
         }
       }
       body[data-screen="landing"] main {
-        max-width: 52rem;
+        max-width: 60rem;
+      }
+      body[data-screen="landing"] main::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+          radial-gradient(60rem 30rem at 15% -10%, rgba(255, 79, 154, 0.16), transparent 60%),
+          radial-gradient(50rem 28rem at 95% 110%, rgba(255, 209, 102, 0.1), transparent 60%);
       }
       @media (prefers-reduced-motion: reduce) {
         .path-card,
@@ -795,17 +870,34 @@
 
       <section id="setup" class="panel">
         <div id="landing" class="screen">
-          <p class="landing-lead">Pick how you want to start.</p>
+          <div class="hero">
+            <p class="landing-lead">Pick how you want to start.</p>
+            <p class="hero-sub">Sing along to any song: tap each line once to time it, then sing with the words lit up.</p>
+          </div>
           <div class="path-cards">
             <button type="button" class="path-card" data-path="mine" style="--i: 0">
+              <span class="path-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>
+              </span>
               <span class="path-card-title">My music + my lyrics</span>
-              <span class="path-card-text">Use your own audio file or a sample song. Transcribe it or paste the lyrics.</span>
+              <span class="path-card-text">Use your own audio file or the Jingle Bells, Jungle Ropes track. Transcribe it or paste the lyrics.</span>
+              <span class="path-go">Start →</span>
             </button>
             <button type="button" class="path-card" data-path="generated" style="--i: 1">
+              <span class="path-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z" /></svg>
+              </span>
               <span class="path-card-title">Generated music and lyrics</span>
               <span class="path-card-text">Describe a style, add an optional topic, write the lyrics, then generate the music.</span>
+              <span class="path-go">Start →</span>
             </button>
           </div>
+          <ol class="how" aria-label="How it works">
+            <li><span>1</span> Pick a song</li>
+            <li><span>2</span> Get the lyrics</li>
+            <li><span>3</span> Tap along once</li>
+            <li><span>4</span> Sing</li>
+          </ol>
         </div>
         <div id="path-screen" class="screen" hidden>
         <div class="path-head">
