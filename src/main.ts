@@ -496,10 +496,20 @@ const modelAllowed = (model: string): boolean =>
   accepted[model] === true ||
   document.querySelector<HTMLButtonElement>(`button[data-model="${model}"]`)?.dataset.state === 'verified';
 
+// The Models panel can be folded into three chips with tooltips. Clicking a button that needs a model opens it again.
+const modelsPanel = $<HTMLElement>('#models');
+const modelsToggle = $<HTMLButtonElement>('#models-toggle');
+modelsToggle.addEventListener('click', () => {
+  const collapsed = modelsPanel.classList.toggle('collapsed');
+  modelsToggle.textContent = collapsed ? 'Show' : 'Hide';
+  modelsToggle.setAttribute('aria-expanded', String(!collapsed));
+});
+
 // Gate for a step that needs a model. When the model is not accepted, nothing is downloaded: the page says what is
 // needed and points at that model's button in Models.
 const requireModel = (model: 'speech' | 'language', message: string): boolean => {
   if (modelAllowed(model)) return true;
+  if (modelsPanel.classList.contains('collapsed')) modelsToggle.click();
   const button = document.querySelector<HTMLButtonElement>(`button[data-model="${model}"]`);
   button?.classList.add('suggested');
   button?.scrollIntoView({ behavior: 'smooth', block: 'center' });

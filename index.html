@@ -65,6 +65,42 @@
         border-radius: var(--radius);
         background: rgba(12, 4, 36, 0.38);
       }
+      .models-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.7rem;
+        margin: 0 0 0.6rem;
+      }
+      .models-head .models-title {
+        margin: 0;
+        flex: 1 1 auto;
+      }
+      #models-toggle {
+        padding: 0.25rem 0.75rem;
+        font-size: 0.85rem;
+      }
+      .models-chips {
+        display: none;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+      }
+      .models.collapsed .models-chips {
+        display: flex;
+      }
+      .models.collapsed .models-body {
+        display: none;
+      }
+      .chip {
+        padding: 0.2rem 0.6rem;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--panel-2);
+        color: var(--gold);
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: help;
+      }
       .models-title {
         margin: 0 0 0.6rem;
         font-size: 0.8rem;
@@ -141,7 +177,7 @@
       }
       @media (min-width: 900px) {
         .setup-grid {
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
           align-items: start;
           gap: 2rem;
         }
@@ -953,7 +989,16 @@
         </div>
         <div class="col">
         <div id="models" class="models">
-          <h2 class="models-title">Models</h2>
+          <div class="models-head">
+            <h2 class="models-title">Models</h2>
+            <span class="models-chips" aria-hidden="true">
+              <span class="chip" title="Speech: Whisper medium, about 700 MB. Needed for Transcribe the song.">Speech</span>
+              <span class="chip" title="Language: Qwen 2.5 0.5B, about 800 MB. Needed to write or finish lyrics.">Language</span>
+              <span class="chip" title="Music: Stable Audio 3 Small, about 640 MB. Needed to generate music.">Music</span>
+            </span>
+            <button id="models-toggle" type="button" aria-expanded="true" aria-controls="models-body">Hide</button>
+          </div>
+          <div id="models-body" class="models-body">
           <div class="model-row">
             <span><strong>Speech</strong>: Whisper medium, 4-bit (about 700 MB)</span>
             <button type="button" data-model="speech" disabled>Checking...</button>
@@ -972,6 +1017,7 @@
             <p id="onnx-state" class="hint" aria-live="polite"></p>
           </div>
           <p class="hint">To use a model, press Accept (it opens the licence page), then Download. Each one is stored in this browser.</p>
+          </div>
         </div>
         </div>
         </div>
