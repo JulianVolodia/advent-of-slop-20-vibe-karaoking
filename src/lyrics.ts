@@ -11,13 +11,13 @@ const MODEL = 'onnx-community/Qwen2.5-0.5B-Instruct';
 
 let generator: Promise<Generator> | null = null;
 
-const loadGenerator = (onStatus: (text: string) => void): Promise<Generator> => {
+const loadGenerator = (onProgress: (percent: number, file: string) => void): Promise<Generator> => {
   if (generator === null) {
     generator = pipeline('text-generation', MODEL, {
       dtype: 'q4',
-      progress_callback: (info: { status?: string; progress?: number }) => {
+      progress_callback: (info: { status?: string; file?: string; progress?: number }) => {
         if (info.status === 'progress' && typeof info.progress === 'number') {
-          onStatus(`Loading the language model: ${Math.round(info.progress)}%`);
+          onProgress(info.progress, info.file ?? '');
         }
       },
     }) as unknown as Promise<Generator>;
@@ -27,6 +27,11 @@ const loadGenerator = (onStatus: (text: string) => void): Promise<Generator> => 
     });
   }
   return generator;
+};
+
+// Downloads the language model now, without writing anything, so the first verse does not wait for it.
+export const loadLanguageModel = async (onProgress: (percent: number, file: string) => void): Promise<void> => {
+  await loadGenerator(onProgress);
 };
 
 // Turns raw model text into clean lyric lines: one per line, no numbering, no blanks.
@@ -43,7 +48,7 @@ export const finishVerse = async (
   onStatus: (text: string) => void,
   onPartial: (text: string) => void,
 ): Promise<string[]> => {
-  const model = await loadGenerator(onStatus);
+  const model = await loadGenerator((percent) => onStatus(`Loading the language model: ${Math.round(percent)}%`));
   onStatus('Writing the next lines...');
   let written = '';
   const streamer = new TextStreamer(model.tokenizer, {

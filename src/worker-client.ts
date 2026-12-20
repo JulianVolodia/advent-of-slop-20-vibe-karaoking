@@ -1,11 +1,12 @@
 // The page's side of the worker: sends one request and routes its replies to callbacks. The worker is created on
 // first use, so nothing is loaded until a model is asked for.
-import type { Reply, Request } from './worker';
+import type { ModelName, Reply, Request } from './worker';
 import type { Segment } from './transcribe';
 
 type Callbacks = {
   status?: (text: string) => void;
   partial?: (text: string) => void;
+  progress?: (percent: number, file: string) => void;
 };
 
 let worker: Worker | null = null;
@@ -20,6 +21,7 @@ const getWorker = (): Worker => {
       const entry = waiting.get(reply.id);
       if (entry === undefined) return;
       if (reply.type === 'status') entry.callbacks.status?.(reply.text);
+      else if (reply.type === 'progress') entry.callbacks.progress?.(reply.percent, reply.file);
       else if (reply.type === 'partial') entry.callbacks.partial?.(reply.text);
       else if (reply.type === 'error') {
         waiting.delete(reply.id);
@@ -73,7 +75,11 @@ const decodeTo16kMono = async (file: File): Promise<Float32Array> => {
 export const transcribeInWorker = async (file: File, status: (text: string) => void): Promise<Segment[]> => {
   status('Decoding the song...');
   const audio = await decodeTo16kMono(file);
-  const reply = await send({ kind: 'transcribe', audio }, { status }, [audio.buffer]);
+  const reply = await send(
+    { kind: 'transcribe', audio },
+    { status, progress: (percent) => status(`Loading the speech model: ${Math.round(percent)}%`) },
+    [audio.buffer],
+  );
   if (reply.type !== 'segments') throw new Error('Unexpected reply from the worker');
   return reply.segments;
 };
@@ -83,7 +89,16 @@ export const finishVerseInWorker = async (
   status: (text: string) => void,
   partial: (text: string) => void,
 ): Promise<string[]> => {
-  const reply = await send({ kind: 'verse', lyrics }, { status, partial });
+  const reply = await send(
+    { kind: 'verse', lyrics },
+    { status, partial, progress: (percent) => status(`Loading the language model: ${Math.round(percent)}%`) },
+  );
   if (reply.type !== 'lines') throw new Error('Unexpected reply from the worker');
   return reply.lines;
+};
+
+// Downloads one of the in-browser models in the worker, reporting its progress file by file.
+export const loadModelInWorker = async (model: ModelName, progress: (percent: number, file: string) => void): Promise<void> => {
+  const reply = await send({ kind: 'load', model }, { progress });
+  if (reply.type !== 'loaded') throw new Error('Unexpected reply from the worker');
 };

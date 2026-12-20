@@ -51,6 +51,43 @@
         padding: 0.15rem 0.5rem;
         background: #ffd300;
       }
+      .models {
+        margin-top: 1.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--line);
+      }
+      .models-title {
+        margin: 0 0 0.5rem;
+        font-size: 1.1rem;
+      }
+      .model-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0.4rem 0;
+      }
+      .consent {
+        display: block;
+        margin: 0.5rem 0;
+        font-weight: 500;
+        color: var(--muted);
+      }
+      .progress {
+        height: 0.6rem;
+        margin-top: 0.8rem;
+        background: #12063a;
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .progress i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--hot);
+        transition: width 0.2s;
+      }
       .tape a {
         color: #111;
         pointer-events: auto;
@@ -286,6 +323,35 @@
           Transcribe listens to the song and fills in the lyrics and their start times. Check them, then Time the
           lyrics. The first run downloads a speech model of about 300 MB.
         </p>
+        <div id="models" class="models">
+          <h2 class="models-title">Models</h2>
+          <div class="model-row">
+            <span>Speech: Whisper small, 4-bit (about 300 MB)</span>
+            <button type="button" data-model="speech">Download</button>
+          </div>
+          <div class="model-row">
+            <span>Language: Qwen 2.5 0.5B, 4-bit (about 800 MB)</span>
+            <button type="button" data-model="language">Download</button>
+          </div>
+          <div class="model-row">
+            <span>Music: Stable Audio 3 Medium, ONNX (about 6.9 GB), from Hugging Face</span>
+            <span id="music-state" class="hint"></span>
+          </div>
+          <label class="consent">
+            <input id="music-consent" type="checkbox" />
+            I accept the
+            <a href="https://stability.ai/community-license-agreement" target="_blank" rel="noopener">Stability AI Community License</a>
+            and the
+            <a href="https://ai.google.dev/gemma/terms" target="_blank" rel="noopener">Gemma Terms</a>.
+          </label>
+          <div class="row">
+            <button id="music-download" type="button" disabled>Download the music model</button>
+            <button id="music-clear" type="button">Delete the music model</button>
+            <button id="clear-cache" type="button">Clear speech and language caches</button>
+          </div>
+          <div id="progress" class="progress" hidden><i id="progress-fill"></i></div>
+          <p id="progress-label" class="hint"></p>
+        </div>
         <p id="setup-message" class="message" role="status"></p>
       </section>
 

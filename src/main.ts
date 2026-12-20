@@ -1,7 +1,8 @@
 // Vibe karaoking: a song from the person's own computer, their lyrics, and one pass of tapping to time them.
 // Everything runs in this browser. The song is read from a local file and never uploaded anywhere.
 
-import { finishVerseInWorker, transcribeInWorker } from './worker-client';
+import { finishVerseInWorker, loadModelInWorker, transcribeInWorker } from './worker-client';
+import { clearMusicModel, downloadMusicModel, musicModelStored } from './music-model';
 
 type Line = { text: string; start: number | null };
 type Saved = { lyrics: string; starts: (number | null)[] };
@@ -201,6 +202,79 @@ transcribeButton.addEventListener('click', () => {
       transcribeButton.disabled = false;
     });
 });
+
+// ---- Models: download in advance, with a progress bar, and delete what is stored ----
+
+const progressBox = $<HTMLElement>('#progress');
+const progressFill = $<HTMLElement>('#progress-fill');
+const progressLabel = $<HTMLElement>('#progress-label');
+const musicState = $<HTMLElement>('#music-state');
+const musicConsent = $<HTMLInputElement>('#music-consent');
+const musicDownload = $<HTMLButtonElement>('#music-download');
+const musicClear = $<HTMLButtonElement>('#music-clear');
+const clearCache = $<HTMLButtonElement>('#clear-cache');
+
+const showProgress = (percent: number, label: string): void => {
+  progressBox.hidden = false;
+  progressFill.style.width = `${Math.min(100, Math.max(0, percent)).toFixed(1)}%`;
+  progressLabel.textContent = label;
+};
+
+const refreshMusicState = async (): Promise<void> => {
+  const stored = await musicModelStored();
+  musicState.textContent = stored ? 'downloaded' : 'not downloaded';
+  musicClear.disabled = !stored;
+};
+
+// Speech and language models: the worker downloads them, and the bar follows the file being downloaded.
+for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-model]')) {
+  button.addEventListener('click', () => {
+    const model = button.dataset.model === 'language' ? 'language' : 'speech';
+    const name = model === 'language' ? 'Language model' : 'Speech model';
+    button.disabled = true;
+    showProgress(0, `${name}: starting...`);
+    loadModelInWorker(model, (percent, file) => showProgress(percent, `${name}: ${file} ${percent.toFixed(0)}%`))
+      .then(() => showProgress(100, `${name}: ready`))
+      .catch((error: unknown) => showProgress(0, `${name} failed: ${error instanceof Error ? error.message : String(error)}`))
+      .finally(() => {
+        button.disabled = false;
+      });
+  });
+}
+
+musicConsent.addEventListener('change', () => {
+  musicDownload.disabled = !musicConsent.checked;
+});
+
+musicDownload.addEventListener('click', () => {
+  if (!musicConsent.checked) return;
+  musicDownload.disabled = true;
+  showProgress(0, 'Music model: starting...');
+  downloadMusicModel((percent, file) => showProgress(percent, `Music model: ${file} ${percent.toFixed(1)}%`))
+    .then(() => showProgress(100, 'Music model: stored in this browser'))
+    .catch((error: unknown) => showProgress(0, `Music model failed: ${error instanceof Error ? error.message : String(error)}`))
+    .finally(() => {
+      musicDownload.disabled = !musicConsent.checked;
+      void refreshMusicState();
+    });
+});
+
+musicClear.addEventListener('click', () => {
+  void clearMusicModel().then(() => {
+    showProgress(0, 'Music model deleted.');
+    void refreshMusicState();
+  });
+});
+
+clearCache.addEventListener('click', () => {
+  // The speech and language models are kept by transformers.js in this cache. Models already loaded in this tab
+  // stay in memory until the page is reloaded.
+  void caches.delete('transformers-cache').then((deleted) => {
+    showProgress(0, deleted ? 'Speech and language caches cleared. Reload the page to load them again.' : 'Nothing to clear.');
+  });
+});
+
+void refreshMusicState();
 
 // Adds the next lines of the lyrics written by a small language model. They go after the text in the box, and any
 // timing saved for the old text stops matching, so the lyrics are timed again from the start.
