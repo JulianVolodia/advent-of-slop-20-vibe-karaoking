@@ -192,8 +192,14 @@ finishVerseButton.addEventListener('click', () => {
   finishVerseButton.disabled = true;
   say('Starting the language model...');
   // The language library is loaded only when it is first needed.
+  // The text appears in the box as the model writes it, token by token.
   void import('./lyrics')
-    .then(({ finishVerse }) => finishVerse(current, say))
+    .then(({ finishVerse }) =>
+      finishVerse(current, say, (written) => {
+        lyricsInput.value = `${current}\n\n${written}`;
+        lyricsInput.scrollTop = lyricsInput.scrollHeight;
+      }),
+    )
     .then((added) => {
       if (added.length === 0) {
         say('No new lines came out. Try again.');

@@ -7,13 +7,14 @@ export type Segment = { text: string; start: number };
 type Chunk = { text: string; timestamp: [number, number | null] };
 type Recognizer = (audio: string, options: Record<string, unknown>) => Promise<{ text: string; chunks?: Chunk[] }>;
 
-const MODEL = 'onnx-community/whisper-tiny';
+const MODEL = 'onnx-community/whisper-small';
 
 let recognizer: Promise<Recognizer> | null = null;
 
 const loadRecognizer = (onStatus: (text: string) => void): Promise<Recognizer> => {
   if (recognizer === null) {
     recognizer = pipeline('automatic-speech-recognition', MODEL, {
+      dtype: 'q4',
       progress_callback: (info: { status?: string; file?: string; progress?: number }) => {
         if (info.status === 'progress' && typeof info.progress === 'number') {
           onStatus(`Loading the speech model: ${Math.round(info.progress)}%`);
