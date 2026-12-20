@@ -385,6 +385,10 @@ toSyncButton.addEventListener('click', () => {
 const listening = (text: string): void => {
   const found = /(\d+)%/.exec(text);
   if (found === null) {
+    // Start-up lines ("Decoding the song...", "Listening to the song. Starting...") show in the bar and the wave too.
+    progressBox.hidden = false;
+    progressLabel.textContent = text;
+    cpuUpdate(text.replace(/\.+$/, ''));
     say(text);
     return;
   }
@@ -413,6 +417,7 @@ transcribeButton.addEventListener('click', () => {
   busy(true);
   say('Transcribing the song. This can take a few minutes. The first run also downloads the speech model (about 700 MB).');
   // The speech model runs in a Web Worker, so the page keeps responding while it listens.
+  cpuStart('Listening to the song');
   void transcribeInWorker(file, listening)
     .then((segments) => {
       if (segments.length === 0) {
@@ -434,6 +439,7 @@ transcribeButton.addEventListener('click', () => {
     })
     .finally(() => {
       busy(false);
+      cpuStop();
     });
 });
 
