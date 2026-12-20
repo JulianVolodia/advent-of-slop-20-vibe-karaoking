@@ -70,6 +70,51 @@ const logActivity = (text: string): void => {
   while (activity.children.length > 12) activity.lastElementChild?.remove();
 };
 
+// The CPU indicator under the player: animated while a job runs, with the time so far and, where the progress is
+// known, a rough estimate of what is left (time so far times the share still to go).
+const cpuBox = $<HTMLElement>('#cpu');
+const cpuLabel = $<HTMLElement>('#cpu-label');
+let cpuRunning = false;
+let cpuStartedAt = 0;
+let cpuText = '';
+let cpuFraction: number | undefined;
+let cpuTimer = 0;
+
+const formatTime = (seconds: number): string =>
+  seconds < 60 ? `${Math.round(seconds)} s` : `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
+
+const cpuPaint = (): void => {
+  const elapsed = (Date.now() - cpuStartedAt) / 1000;
+  const fraction = cpuFraction;
+  const left = fraction !== undefined && fraction > 0.02 && fraction < 1 ? (elapsed * (1 - fraction)) / fraction : null;
+  cpuLabel.textContent = `${cpuText} · ${formatTime(elapsed)} so far${left !== null ? `, about ${formatTime(left)} left` : ''}`;
+};
+
+const cpuStart = (text: string): void => {
+  cpuRunning = true;
+  cpuStartedAt = Date.now();
+  cpuText = text;
+  cpuFraction = undefined;
+  cpuBox.hidden = false;
+  cpuPaint();
+  window.clearInterval(cpuTimer);
+  cpuTimer = window.setInterval(cpuPaint, 1000);
+};
+
+// fraction is the overall share done (0 to 1) when it is known; without it only the time so far is shown.
+const cpuUpdate = (text: string, fraction?: number): void => {
+  if (!cpuRunning) return;
+  cpuText = text;
+  if (fraction !== undefined) cpuFraction = fraction;
+  cpuPaint();
+};
+
+const cpuStop = (): void => {
+  cpuRunning = false;
+  window.clearInterval(cpuTimer);
+  cpuBox.hidden = true;
+};
+
 const say = (text: string): void => {
   message.textContent = text;
   logActivity(text);
@@ -306,12 +351,14 @@ const musicPrompt = $<HTMLTextAreaElement>('#music-prompt');
 const musicSeconds = $<HTMLInputElement>('#music-seconds');
 const musicHint = $<HTMLElement>('#music-hint');
 
-const showProgress = (percent: number, label: string): void => {
+// overall: true when the percentage is the share of the whole job, so the estimate of the time left is meaningful.
+const showProgress = (percent: number, label: string, overall = false): void => {
   progressBox.hidden = false;
   progressFill.style.width = `${Math.min(100, Math.max(0, percent)).toFixed(1)}%`;
   progressLabel.textContent = label;
   // Percentages change many times a second; the log keeps only the step, not each percentage.
   logActivity(label.replace(/\s*\d+%$/, ''));
+  cpuUpdate(label.replace(/\s*\d+%$/, ''), overall ? percent / 100 : undefined);
 };
 
 // Generate is enabled once the music model is downloaded and its hashes match.
@@ -467,8 +514,11 @@ const runDownload = async (
 ): Promise<void> => {
   button.disabled = true;
   showProgress(0, `${name}: starting...`);
+  cpuStart(`Downloading ${name.toLowerCase()}`);
   try {
-    await download((percent, file) => showProgress(percent, `${name}: ${file} ${percent.toFixed(0)}%`));
+    await download((percent, file) =>
+      showProgress(percent, `${name}: ${file} ${percent.toFixed(0)}%`, name === 'Music model'),
+    );
     button.textContent = 'Downloaded';
     showProgress(100, `${name}: checking the file hashes...`);
     button.textContent = 'Verifying';
@@ -476,6 +526,7 @@ const runDownload = async (
     if (!result.ok) throw new Error(result.problems.slice(0, 3).join('; '));
     markDownloaded(button, true, idle);
     showProgress(100, `${name}: downloaded and verified`);
+    cpuStop();
     // The finished bar would look like work still running, so it hides after a moment.
     window.setTimeout(() => {
       progressBox.hidden = true;
@@ -483,6 +534,7 @@ const runDownload = async (
   } catch (error) {
     markDownloaded(button, false, idle);
     showProgress(0, `${name} not verified: ${error instanceof Error ? error.message : String(error)}`);
+    cpuStop();
   }
 };
 
@@ -615,9 +667,13 @@ musicGenerate.addEventListener('click', () => {
   const seconds = Math.min(120, Math.max(5, Number(musicSeconds.value) || 30));
   busy(true);
   say(`Generating ${seconds} s of music. The first clip takes longer, while the model loads.`);
+  cpuStart('Making the music');
   generateMusicInWorker(prompt, seconds, {
-    stage: logActivity,
-    step: (step, total) => showProgress((step / total) * 100, `Music: step ${step} of ${total}`),
+    stage: (text) => {
+      logActivity(text);
+      cpuUpdate(text);
+    },
+    step: (step, total) => showProgress((step / total) * 100, `Music: step ${step} of ${total}`, true),
   })
     .then((blob) => {
       loadSong(new File([blob], 'Generated music.wav', { type: 'audio/wav' }));
@@ -628,6 +684,7 @@ musicGenerate.addEventListener('click', () => {
     })
     .finally(() => {
       busy(false);
+      cpuStop();
       refreshMusicState();
     });
 });
