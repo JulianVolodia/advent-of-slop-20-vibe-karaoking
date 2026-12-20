@@ -72,16 +72,6 @@
         margin-top: 0.4rem;
         color: var(--muted);
       }
-      #suno-link {
-        flex: 1 1 14rem;
-        min-width: 0;
-        padding: 0.55rem 0.75rem;
-        border: 1px solid var(--line);
-        border-radius: 999px;
-        background: #12063a;
-        color: var(--ink);
-        font: inherit;
-      }
       textarea {
         display: block;
         width: 100%;
@@ -141,18 +131,6 @@
         width: 100%;
         max-height: 50vh;
         background: #000;
-      }
-      .suno-player {
-        display: block;
-        width: 100%;
-        height: 240px;
-        margin-top: 1rem;
-        border: 0;
-        border-radius: 0.8rem;
-      }
-      #random a {
-        color: var(--gold);
-        font-weight: 700;
       }
       video.audio-only {
         height: 3.5rem;
@@ -272,37 +250,9 @@
         </p>
         <p class="hint" style="margin-top: 0.6rem">
           Transcribe listens to the song and fills in the lyrics and their start times. Check them, then Time the
-          lyrics. The first run downloads a speech model of tens of MB.
+          lyrics. The first run downloads a speech model of about 150 MB.
         </p>
         <p id="setup-message" class="message" role="status"></p>
-      </section>
-
-      <section id="random" class="panel">
-        <div class="row">
-          <button id="random-next" class="primary" type="button">Random Suno song</button>
-          <a id="random-link" href="#" target="_blank" rel="noopener" hidden>Open on Suno</a>
-        </div>
-        <label style="margin-top: 1rem">
-          Or paste a Suno song link
-          <div class="row" style="margin-top: 0.4rem">
-            <input id="suno-link" type="text" placeholder="https://suno.com/song/…" aria-describedby="suno-message" />
-            <button id="suno-play" type="button">Play</button>
-          </div>
-        </label>
-        <p id="suno-message" class="message" role="status"></p>
-        <iframe
-          id="suno-player"
-          class="suno-player"
-          title="Suno song player"
-          width="760"
-          height="240"
-          frameborder="0"
-          allow="autoplay; encrypted-media; fullscreen"
-          allowfullscreen
-          loading="lazy"
-          referrerpolicy="no-referrer-when-downgrade"
-          hidden
-        ></iframe>
       </section>
 
       <div id="player" class="player" hidden>
