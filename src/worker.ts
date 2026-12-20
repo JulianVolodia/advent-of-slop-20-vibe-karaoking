@@ -1,7 +1,7 @@
 // Runs the speech and language models off the main thread, so the page stays responsive while they work.
 // The page sends a request, and gets back status lines, streamed text, and the final result.
-import { loadSpeechModel, transcribe, type Segment } from './transcribe';
-import { finishVerse, loadLanguageModel } from './lyrics';
+import { loadSpeechModel, transcribe, unloadSpeechModel, type Segment } from './transcribe';
+import { finishVerse, loadLanguageModel, unloadLanguageModel } from './lyrics';
 
 export type ModelName = 'speech' | 'language';
 
@@ -31,7 +31,9 @@ self.onmessage = (event: MessageEvent<Request>): void => {
 
   if (request.kind === 'load') {
     // Downloads a model now, with progress, so the first real use does not wait for it.
-    const loading = request.model === 'speech' ? loadSpeechModel(onProgress) : loadLanguageModel(onProgress);
+    const loading = keepOnly(request.model).then(() =>
+      request.model === 'speech' ? loadSpeechModel(onProgress) : loadLanguageModel(onProgress),
+    );
     loading
       .then(() => post({ id: request.id, type: 'loaded' }))
       .catch((error: unknown) => post({ id: request.id, type: 'error', message: messageOf(error) }));
@@ -40,15 +42,24 @@ self.onmessage = (event: MessageEvent<Request>): void => {
 
   if (request.kind === 'transcribe') {
     // The page has already decoded the song to 16 kHz mono samples, since workers have no audio decoder.
-    transcribe(request.audio, onStatus, onProgress)
+    keepOnly('speech')
+      .then(() => transcribe(request.audio, onStatus, onProgress))
       .then((segments) => post({ id: request.id, type: 'segments', segments }))
       .catch((error: unknown) => post({ id: request.id, type: 'error', message: messageOf(error) }));
     return;
   }
 
-  finishVerse(request.lyrics, onStatus, (text) => post({ id: request.id, type: 'partial', text }))
+  keepOnly('language')
+    .then(() => finishVerse(request.lyrics, onStatus, (text) => post({ id: request.id, type: 'partial', text })))
     .then((lines) => post({ id: request.id, type: 'lines', lines }))
     .catch((error: unknown) => post({ id: request.id, type: 'error', message: messageOf(error) }));
 };
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+// Only one model is kept in memory at a time: the other one is freed before this one is used. Two together
+// ran out of memory on some computers.
+const keepOnly = async (model: ModelName): Promise<void> => {
+  if (model === 'speech') await unloadLanguageModel();
+  else await unloadSpeechModel();
+};

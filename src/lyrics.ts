@@ -34,6 +34,15 @@ export const loadLanguageModel = async (onProgress: (percent: number, file: stri
   await loadGenerator(onProgress);
 };
 
+// Frees the language model from memory, so that the speech model can be loaded in its place.
+export const unloadLanguageModel = async (): Promise<void> => {
+  const current = generator;
+  generator = null;
+  if (current === null) return;
+  const loaded = await current.catch(() => null);
+  if (loaded !== null) await (loaded as unknown as { dispose?: () => Promise<void> }).dispose?.();
+};
+
 // Turns raw model text into clean lyric lines: one per line, no numbering, no blanks.
 export const cleanLines = (text: string): string[] =>
   text

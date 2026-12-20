@@ -35,6 +35,15 @@ export const loadSpeechModel = async (onProgress: (percent: number, file: string
   await loadRecognizer(onProgress);
 };
 
+// Frees the speech model from memory, so that the language model can be loaded in its place.
+export const unloadSpeechModel = async (): Promise<void> => {
+  const current = recognizer;
+  recognizer = null;
+  if (current === null) return;
+  const loaded = await current.catch(() => null);
+  if (loaded !== null) await (loaded as unknown as { dispose?: () => Promise<void> }).dispose?.();
+};
+
 // Whisper labels instrumental parts with words like "music" or "♪" instead of lyrics. Those are not lines to sing.
 const NOISE_WORD = /^(music|muzyka|instrumental|applause|silence|oklaski|cisza)$/i;
 // True when the segment is nothing but such labels, however many times they repeat, with symbols around them.
