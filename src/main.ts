@@ -363,10 +363,18 @@ const markDownloaded = (button: HTMLButtonElement, done: boolean, idle = 'Downlo
   if (clear) clear.hidden = !done;
 };
 
+// The page opened on Accept: the licence of the model that will be downloaded.
+const LICENCE_PAGES: Record<string, string> = {
+  speech: 'https://huggingface.co/openai/whisper-medium',
+  language: 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct',
+  music: 'https://huggingface.co/lsb/stable-audio-3-small-music-onnx',
+};
+
 for (const accept of document.querySelectorAll<HTMLButtonElement>('button[data-accept]')) {
   accept.addEventListener('click', () => {
     const model = accept.dataset.accept ?? '';
     accepted[model] = true;
+    window.open(LICENCE_PAGES[model], '_blank', 'noopener');
     const download = document.querySelector<HTMLButtonElement>(`button[data-model="${model}"]`);
     if (download) markDownloaded(download, false, download.dataset.idle ?? 'Download');
   });
@@ -466,16 +474,15 @@ const refreshOnnxState = async (): Promise<void> => {
   onnxClear.hidden = !stored;
   onnxClear.disabled = !stored;
   if (!stored) {
-    onnxState.textContent = 'not downloaded';
     markDownloaded(onnxDownload, false, MUSIC_IDLE);
     musicReady = false;
     musicGenerate.disabled = true;
     return;
   }
-  onnxState.textContent = 'checking the file hashes...';
+  onnxDownload.textContent = 'Checking...';
   const result = await verifyCachedRepo(ONNX_CACHE_NAME, ONNX_REPO, MUSIC_REQUIRED_FILES);
   markDownloaded(onnxDownload, result.ok, MUSIC_IDLE);
-  onnxState.textContent = result.ok ? '' : `not verified: ${result.problems.slice(0, 2).join('; ')}`;
+  if (!result.ok) showProgress(0, `Music model not verified: ${result.problems.slice(0, 2).join('; ')}`);
   musicReady = result.ok;
   musicGenerate.disabled = !result.ok;
 };
