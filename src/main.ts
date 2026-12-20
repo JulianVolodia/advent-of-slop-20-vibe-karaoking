@@ -77,7 +77,8 @@ const cpuLabel = $<HTMLElement>('#cpu-label');
 let cpuRunning = false;
 let cpuStartedAt = 0;
 let cpuText = '';
-let cpuFraction: number | undefined;
+// Estimated length of the whole job in seconds, set when the progress is known; the countdown runs down from it.
+let cpuTotalEstimate: number | null = null;
 let cpuTimer = 0;
 
 const formatTime = (seconds: number): string =>
@@ -85,8 +86,7 @@ const formatTime = (seconds: number): string =>
 
 const cpuPaint = (): void => {
   const elapsed = (Date.now() - cpuStartedAt) / 1000;
-  const fraction = cpuFraction;
-  const left = fraction !== undefined && fraction > 0.02 && fraction < 1 ? (elapsed * (1 - fraction)) / fraction : null;
+  const left = cpuTotalEstimate !== null ? Math.max(0, cpuTotalEstimate - elapsed) : null;
   cpuLabel.textContent = `${cpuText} · ${formatTime(elapsed)} so far${left !== null ? `, about ${formatTime(left)} left` : ''}`;
 };
 
@@ -94,7 +94,7 @@ const cpuStart = (text: string): void => {
   cpuRunning = true;
   cpuStartedAt = Date.now();
   cpuText = text;
-  cpuFraction = undefined;
+  cpuTotalEstimate = null;
   cpuBox.hidden = false;
   cpuPaint();
   window.clearInterval(cpuTimer);
@@ -105,7 +105,10 @@ const cpuStart = (text: string): void => {
 const cpuUpdate = (text: string, fraction?: number): void => {
   if (!cpuRunning) return;
   cpuText = text;
-  if (fraction !== undefined) cpuFraction = fraction;
+  if (fraction !== undefined && fraction > 0.02 && fraction < 1) {
+    // Whole-job length estimated from the share done so far; between updates the countdown runs down.
+    cpuTotalEstimate = (Date.now() - cpuStartedAt) / 1000 / fraction;
+  }
   cpuPaint();
 };
 
