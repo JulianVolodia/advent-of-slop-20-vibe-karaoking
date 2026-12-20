@@ -102,6 +102,22 @@
         padding: 3.5rem 1rem 2rem;
         box-sizing: border-box;
       }
+      .setup-grid {
+        display: grid;
+        gap: 1.5rem;
+      }
+      .col {
+        min-width: 0;
+      }
+      @media (min-width: 900px) {
+        .setup-grid {
+          grid-template-columns: 1fr 1fr;
+          align-items: start;
+        }
+        main {
+          max-width: 74rem;
+        }
+      }
       main {
         max-width: 52rem;
         margin: 0 auto;
@@ -298,6 +314,8 @@
           Pick a song from your computer, paste its lyrics, then tap along once to time them. Nothing is uploaded: the
           song stays in this browser.
         </p>
+        <div class="setup-grid">
+        <div class="col">
         <label>
           Song (audio or video file)
           <input id="file" type="file" accept="audio/*,video/*" />
@@ -314,7 +332,12 @@
           <button id="to-sync" class="primary" type="button">Time the lyrics</button>
           <button id="transcribe" type="button">Transcribe the song</button>
           <button id="finish-verse" type="button">Finish the verse</button>
+          <button id="melody" type="button">Make a melody from the lyrics</button>
         </div>
+        <p class="hint" style="margin-top: 0.6rem">
+          Make a melody gives each syllable a note over a simple chord pad, and loads it as the song. Then Time the lyrics
+          has the start of every line already.
+        </p>
         <p class="hint" style="margin-top: 0.6rem">
           Finish the verse writes the next lines after the ones in the box, with a small language model that runs in
           this browser. The first run downloads it, about 800 MB.
@@ -323,6 +346,8 @@
           Transcribe listens to the song and fills in the lyrics and their start times. Check them, then Time the
           lyrics. The first run downloads a speech model of about 300 MB.
         </p>
+        </div>
+        <div class="col">
         <div id="models" class="models">
           <h2 class="models-title">Models</h2>
           <div class="model-row">
@@ -351,6 +376,8 @@
           </div>
           <div id="progress" class="progress" hidden><i id="progress-fill"></i></div>
           <p id="progress-label" class="hint"></p>
+        </div>
+        </div>
         </div>
         <p id="setup-message" class="message" role="status"></p>
       </section>

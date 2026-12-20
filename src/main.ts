@@ -3,6 +3,7 @@
 
 import { finishVerseInWorker, loadModelInWorker, transcribeInWorker } from './worker-client';
 import { clearMusicModel, downloadMusicModel, musicModelStored } from './music-model';
+import { buildMelody, renderMelody } from './melody';
 
 type Line = { text: string; start: number | null };
 type Saved = { lyrics: string; starts: (number | null)[] };
@@ -200,6 +201,40 @@ transcribeButton.addEventListener('click', () => {
     })
     .finally(() => {
       transcribeButton.disabled = false;
+    });
+});
+
+// ---- Melody: one note per syllable, rendered to a WAV and loaded as the song, with the line starts saved ----
+
+const melodyButton = $<HTMLButtonElement>('#melody');
+
+melodyButton.addEventListener('click', () => {
+  const rawLines = lyricsInput.value.split('\n').map((line) => line.trim());
+  if (rawLines.every((line) => line === '')) {
+    say('Paste the lyrics first.');
+    return;
+  }
+  const melody = buildMelody(rawLines);
+  melodyButton.disabled = true;
+  say('Rendering the melody...');
+  renderMelody(melody)
+    .then((blob) => {
+      loadSong(new File([blob], 'Melody.wav', { type: 'audio/wav' }));
+      const text = rawLines.filter((line) => line !== '').join('\n');
+      lyricsInput.value = text;
+      const saved: Saved = { lyrics: text, starts: melody.starts };
+      try {
+        localStorage.setItem(songKey, JSON.stringify(saved));
+      } catch {
+        // Storage is full or turned off: the timing lasts only until the page is reloaded.
+      }
+      say('Melody ready. Press Time the lyrics: every line already has its start. Then Done, sing.');
+    })
+    .catch((error: unknown) => {
+      say(`The melody did not render: ${error instanceof Error ? error.message : String(error)}`);
+    })
+    .finally(() => {
+      melodyButton.disabled = false;
     });
 });
 
