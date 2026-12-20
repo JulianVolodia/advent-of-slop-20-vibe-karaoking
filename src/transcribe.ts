@@ -54,24 +54,38 @@ export const transcribe = async (
   onProgress: (percent: number, file: string) => void,
 ): Promise<Segment[]> => {
   const asr = await loadRecognizer(onProgress);
-  // The song is worked through in 30-second windows, so the status can show the lines as they are recognised.
+  // The song is worked through in 15-second windows: the status updates after each one, and once a second while one runs.
   const rate = 16000;
-  const window = 30 * rate;
+  const window = 15 * rate;
   const windows = Math.max(1, Math.ceil(audio.length / window));
+  const total = audio.length / rate;
   const collected: Segment[] = [];
+  const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+  const latestLines = (): string => collected.slice(-3).map((segment) => segment.text).join(' / ') || '(no words yet)';
   onStatus('Listening to the song. Starting...');
   for (let i = 0; i < windows; i++) {
     const offset = i * window;
     const slice = audio.subarray(offset, Math.min(audio.length, offset + window));
-    const result = await asr(slice, { return_timestamps: true });
+    const doneSeconds = Math.min(audio.length, offset + window) / rate;
+    const percent = Math.round((doneSeconds / total) * 100);
+    const partStart = performance.now();
+    // While a window is being recognised, the status ticks every second so the page never looks frozen.
+    const tick = setInterval(() => {
+      const waited = Math.round((performance.now() - partStart) / 1000);
+      onStatus(`Listening: ${percent}% (${clock(doneSeconds)} of ${clock(total)}), ${waited} s on this part. Latest: ${latestLines()}`);
+    }, 1000);
+    let result: { text: string; chunks?: Chunk[] };
+    try {
+      result = await asr(slice, { return_timestamps: true });
+    } finally {
+      clearInterval(tick);
+    }
     for (const chunk of result.chunks ?? []) {
       const text = chunk.text.trim();
       if (text === '' || isNoise(text)) continue;
       collected.push({ text, start: offset / rate + (chunk.timestamp[0] ?? 0) });
     }
-    const latest = collected.slice(-3).map((segment) => segment.text).join(' / ');
-    const percent = Math.round(((i + 1) / windows) * 100);
-    onStatus(`Listening: ${percent}% of the song. Latest: ${latest || '(no words yet)'}`);
+    onStatus(`Listening: ${percent}% (${clock(doneSeconds)} of ${clock(total)}). Latest: ${latestLines()}`);
   }
   const segments = collected;
   // Whisper repeats a phrase when it runs out of real words; keep only the first of a run of identical lines.

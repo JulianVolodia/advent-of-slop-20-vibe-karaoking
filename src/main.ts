@@ -380,6 +380,24 @@ toSyncButton.addEventListener('click', () => {
 
 // Whisper fills in the lyrics and their start times. They are stored as the saved timing for this song, so
 // "Time the lyrics" picks them up and only needs the final check.
+// Status from the speech model. A tick (every second while a 15-second part runs) moves the bar and the label only;
+// a finished part also goes to the activity log, so the log is not flooded.
+const listening = (text: string): void => {
+  const found = /(\d+)%/.exec(text);
+  if (found === null) {
+    say(text);
+    return;
+  }
+  const value = Number(found[1]);
+  const ticking = text.includes(' s on this part');
+  progressBox.hidden = false;
+  progressFill.style.width = `${Math.min(100, value).toFixed(1)}%`;
+  progressLabel.textContent = (text.split('. Latest:')[0] ?? text).trim();
+  cpuUpdate('Listening to the song', value / 100);
+  if (text.startsWith('Listening') && !ticking) logActivity(`Listened to ${value}% of the song`);
+  if (value >= 100 && !ticking) setTimeout(() => (progressBox.hidden = true), 2500);
+};
+
 const transcribeButton = $<HTMLButtonElement>('#transcribe');
 transcribeButton.addEventListener('click', () => transcribeButton.classList.remove('suggested'));
 
@@ -395,7 +413,7 @@ transcribeButton.addEventListener('click', () => {
   busy(true);
   say('Transcribing the song. This can take a few minutes. The first run also downloads the speech model (about 700 MB).');
   // The speech model runs in a Web Worker, so the page keeps responding while it listens.
-  void transcribeInWorker(file, say)
+  void transcribeInWorker(file, listening)
     .then((segments) => {
       if (segments.length === 0) {
         say('No speech was found in this song. Paste the lyrics instead.');
