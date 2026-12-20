@@ -5,7 +5,7 @@ import { pipeline } from '@huggingface/transformers';
 export type Segment = { text: string; start: number };
 
 type Chunk = { text: string; timestamp: [number, number | null] };
-type Recognizer = (audio: string, options: Record<string, unknown>) => Promise<{ text: string; chunks?: Chunk[] }>;
+type Recognizer = (audio: Float32Array, options: Record<string, unknown>) => Promise<{ text: string; chunks?: Chunk[] }>;
 
 const MODEL = 'onnx-community/whisper-small';
 
@@ -30,10 +30,10 @@ const loadRecognizer = (onStatus: (text: string) => void): Promise<Recognizer> =
 };
 
 // Transcribes the audio at url into lines with start times. Whisper's segments are phrases, so each one is a line.
-export const transcribe = async (url: string, onStatus: (text: string) => void): Promise<Segment[]> => {
+export const transcribe = async (audio: Float32Array, onStatus: (text: string) => void): Promise<Segment[]> => {
   const asr = await loadRecognizer(onStatus);
   onStatus('Listening to the song. This can take a while for a long song.');
-  const result = await asr(url, {
+  const result = await asr(audio, {
     return_timestamps: true,
     chunk_length_s: 30,
     stride_length_s: 5,

@@ -1,6 +1,8 @@
 // Vibe karaoking: a song from the person's own computer, their lyrics, and one pass of tapping to time them.
 // Everything runs in this browser. The song is read from a local file and never uploaded anywhere.
 
+import { finishVerseInWorker, transcribeInWorker } from './worker-client';
+
 type Line = { text: string; start: number | null };
 type Saved = { lyrics: string; starts: (number | null)[] };
 type View = 'setup' | 'sync' | 'sing';
@@ -38,6 +40,7 @@ const newSongButton = $<HTMLButtonElement>('#new-song');
 let lines: Line[] = [];
 let songKey = '';
 let objectUrl: string | null = null;
+let currentFile: File | null = null;
 let rowEls: HTMLElement[] = [];
 let shownIndex = -2;
 let raf = 0;
@@ -95,6 +98,7 @@ const load = (): Saved | null => {
 
 // Loads a song file into the player and restores any timing saved for it. Used by the file picker and the sample.
 const loadSong = (file: File): void => {
+  currentFile = file;
   if (objectUrl !== null) URL.revokeObjectURL(objectUrl);
   objectUrl = URL.createObjectURL(file);
   media.src = objectUrl;
@@ -170,17 +174,16 @@ toSyncButton.addEventListener('click', () => {
 const transcribeButton = $<HTMLButtonElement>('#transcribe');
 
 transcribeButton.addEventListener('click', () => {
-  if (objectUrl === null || songKey === '') {
+  if (currentFile === null || songKey === '') {
     say('Choose a song first.');
     return;
   }
   const key = songKey;
-  const url = objectUrl;
+  const file = currentFile;
   transcribeButton.disabled = true;
   say('Starting the transcription...');
-  // The speech library is loaded only when it is first needed, so the rest of the page stays small.
-  void import('./transcribe')
-    .then(({ transcribe }) => transcribe(url, say))
+  // The speech model runs in a Web Worker, so the page keeps responding while it listens.
+  void transcribeInWorker(file, say)
     .then((segments) => {
       if (segments.length === 0) {
         say('Nothing was heard in this song. Paste the lyrics instead.');
@@ -216,15 +219,11 @@ finishVerseButton.addEventListener('click', () => {
   }
   finishVerseButton.disabled = true;
   say('Starting the language model...');
-  // The language library is loaded only when it is first needed.
-  // The text appears in the box as the model writes it, token by token.
-  void import('./lyrics')
-    .then(({ finishVerse }) =>
-      finishVerse(current, say, (written) => {
-        lyricsInput.value = `${current}\n\n${written}`;
-        lyricsInput.scrollTop = lyricsInput.scrollHeight;
-      }),
-    )
+  // The language model runs in a Web Worker. The text appears in the box as the model writes it.
+  void finishVerseInWorker(current, say, (written) => {
+    lyricsInput.value = `${current}\n\n${written}`;
+    lyricsInput.scrollTop = lyricsInput.scrollHeight;
+  })
     .then((added) => {
       if (added.length === 0) {
         say('No new lines came out. Try again.');
