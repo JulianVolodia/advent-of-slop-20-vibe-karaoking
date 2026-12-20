@@ -467,7 +467,8 @@ const runDownload = async (
 
 // On load, a model is shown as Downloaded only when its files are stored and their hashes match.
 const refreshModelButtons = async (): Promise<void> => {
-  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-model]')) {
+  // The music button has its own handling below; this loop is only for the speech and language buttons.
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-model]:not([data-model="music"])')) {
     const model = button.dataset.model === 'language' ? 'language' : 'speech';
     if (!(await modelCached(MODEL_REPOS[model]))) {
       markDownloaded(button, false);
@@ -480,7 +481,7 @@ const refreshModelButtons = async (): Promise<void> => {
   }
 };
 
-for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-model]')) {
+for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-model]:not([data-model="music"])')) {
   armLongPress(button);
   button.addEventListener('click', () => {
     if (handleVerifiedClick(button)) return;
