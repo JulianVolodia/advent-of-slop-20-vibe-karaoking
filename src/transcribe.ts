@@ -11,17 +11,28 @@ type Recognizer = (audio: Float32Array, options: Record<string, unknown>) => Pro
 const MODEL = 'onnx-community/whisper-medium-ONNX';
 
 // The speech model has its own loader: it is loaded once, freed on its own, and never shares state with the others.
+// WebGPU is tried first (much faster on a machine with a GPU); if the browser has no WebGPU or it fails, the CPU (WASM) runs it.
+const hasWebGPU = (): boolean => typeof navigator !== 'undefined' && 'gpu' in navigator;
 const speechLoader = createModelLoader<Recognizer>(
   'speech',
-  (onProgress) =>
-    pipeline('automatic-speech-recognition', MODEL, {
-      dtype: 'q4',
+  async (onProgress) => {
+    const options = {
+      dtype: 'q4' as const,
       progress_callback: (info: { status?: string; file?: string; progress?: number }) => {
         if (info.status === 'progress' && typeof info.progress === 'number') {
           onProgress(info.progress, info.file ?? '');
         }
       },
-    }) as unknown as Promise<Recognizer>,
+    };
+    if (hasWebGPU()) {
+      try {
+        return (await pipeline('automatic-speech-recognition', MODEL, { ...options, device: 'webgpu' as const })) as unknown as Recognizer;
+      } catch {
+        // No usable GPU adapter: fall back to the CPU below.
+      }
+    }
+    return (await pipeline('automatic-speech-recognition', MODEL, options)) as unknown as Recognizer;
+  },
   (recognizer) => (recognizer as unknown as { dispose?: () => Promise<void> }).dispose?.(),
 );
 
@@ -54,9 +65,10 @@ export const transcribe = async (
   onProgress: (percent: number, file: string) => void,
 ): Promise<Segment[]> => {
   const asr = await loadRecognizer(onProgress);
-  // The song is worked through in 15-second windows: the status updates after each one, and once a second while one runs.
+  // The song is worked through in 30-second windows (Whisper always encodes 30 s, so shorter parts cost as much):
+  // the status updates after each one, and once a second while one runs.
   const rate = 16000;
-  const window = 15 * rate;
+  const window = 30 * rate;
   const windows = Math.max(1, Math.ceil(audio.length / window));
   const total = audio.length / rate;
   const collected: Segment[] = [];
