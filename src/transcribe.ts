@@ -29,6 +29,16 @@ const loadRecognizer = (onStatus: (text: string) => void): Promise<Recognizer> =
   return recognizer;
 };
 
+// Whisper labels instrumental parts with words like "music" or "♪" instead of lyrics. Those are not lines to sing.
+const NOISE_WORD = /^(music|muzyka|instrumental|applause|silence|oklaski|cisza)$/i;
+// True when the segment is nothing but such labels, however many times they repeat, with symbols around them.
+const isNoise = (text: string): boolean =>
+  text
+    .replace(/[♪♫*[\](){}.,!?-]/g, ' ')
+    .split(/\s+/)
+    .filter((word) => word !== '')
+    .every((word) => NOISE_WORD.test(word));
+
 // Transcribes the audio at url into lines with start times. Whisper's segments are phrases, so each one is a line.
 export const transcribe = async (audio: Float32Array, onStatus: (text: string) => void): Promise<Segment[]> => {
   const asr = await loadRecognizer(onStatus);
@@ -39,7 +49,9 @@ export const transcribe = async (audio: Float32Array, onStatus: (text: string) =
     stride_length_s: 5,
   });
   const chunks = result.chunks ?? [];
-  return chunks
+  const segments = chunks
     .map((chunk) => ({ text: chunk.text.trim(), start: chunk.timestamp[0] ?? 0 }))
-    .filter((segment) => segment.text !== '');
+    .filter((segment) => segment.text !== '' && !isNoise(segment.text));
+  // Whisper repeats a phrase when it runs out of real words; keep only the first of a run of identical lines.
+  return segments.filter((segment, i) => i === 0 || segment.text !== segments[i - 1]?.text);
 };
