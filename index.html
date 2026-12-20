@@ -1121,11 +1121,12 @@
         </label>
         <div class="row">
           <button id="transcribe" type="button">Transcribe the song</button>
-          <button id="finish-verse" type="button">Finish the verse</button>
+          <button id="finish-verse" type="button" data-paths="generated">Finish the verse</button>
           <button id="lyrics-from-prompt" type="button" data-paths="generated">Write the lyrics from the prompt</button>
         </div>
         <p class="hint">
-          Transcribe the song fills the box from the audio (speech model). Finish the verse adds lines after yours.
+          Transcribe the song fills the box from the audio (speech model).
+          <span data-paths="generated">Finish the verse adds lines after yours.</span>
           <span data-paths="generated">Write the lyrics from the prompt writes new lyrics from the music style and the song topic (language model).</span>
           The first use of each model downloads it; see Models.
         </p>
