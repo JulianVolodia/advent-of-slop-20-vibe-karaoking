@@ -382,13 +382,16 @@ toSyncButton.addEventListener('click', () => {
 // "Time the lyrics" picks them up and only needs the final check.
 // Status from the speech model. A tick (every second while a 15-second part runs) moves the bar and the label only;
 // a finished part also goes to the activity log, so the log is not flooded.
+// The wave box gets a short title only; the details (percent, song time) go to the bar's label.
+// The clock and the time-left estimate start at the first listening part, so loading the model does not skew them.
+let listenBegan = false;
 const listening = (text: string): void => {
   const found = /(\d+)%/.exec(text);
+  const listens = text.startsWith('Listening');
   if (found === null) {
-    // Start-up lines ("Decoding the song...", "Listening to the song. Starting...") show in the bar and the wave too.
     progressBox.hidden = false;
     progressLabel.textContent = text;
-    cpuUpdate(text.replace(/\.+$/, ''));
+    cpuUpdate(listens ? 'Listening to the song' : text.replace(/\.+.*$/, ''));
     say(text);
     return;
   }
@@ -397,7 +400,15 @@ const listening = (text: string): void => {
   progressBox.hidden = false;
   progressFill.style.width = `${Math.min(100, value).toFixed(1)}%`;
   progressLabel.textContent = (text.split('. Latest:')[0] ?? text).trim();
-  cpuUpdate('Listening to the song', value / 100);
+  if (!listens) {
+    cpuUpdate(text.split(':')[0] ?? 'Loading', undefined);
+  } else {
+    if (!listenBegan) {
+      cpuStart('Listening to the song');
+      listenBegan = true;
+    }
+    cpuUpdate('Listening to the song', value / 100);
+  }
   if (text.startsWith('Listening') && !ticking) logActivity(`Listened to ${value}% of the song`);
   if (value >= 100 && !ticking) setTimeout(() => (progressBox.hidden = true), 2500);
 };
@@ -417,7 +428,8 @@ transcribeButton.addEventListener('click', () => {
   busy(true);
   say('Transcribing the song. This can take a few minutes. The first run also downloads the speech model (about 700 MB).');
   // The speech model runs in a Web Worker, so the page keeps responding while it listens.
-  cpuStart('Listening to the song');
+  cpuStart('Decoding the song');
+  listenBegan = false;
   void transcribeInWorker(file, listening)
     .then((segments) => {
       if (segments.length === 0) {
