@@ -1130,6 +1130,8 @@ retimeButton.addEventListener('click', () => {
   lines = lines.map((line) => ({ text: line.text, start: null }));
   save();
   media.pause();
+  // Timing again means from the very start of the song.
+  media.currentTime = 0;
   show('sync');
 });
 newSongButton.addEventListener('click', () => {
