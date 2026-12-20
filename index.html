@@ -473,8 +473,9 @@
         .model-row > button {
           justify-content: center;
         }
-        /* Touch-friendly targets on narrow screens. */
-        button {
+        /* Touch-friendly targets on narrow screens: the button rows only, not the inline buttons in the hints or the lyric lines. */
+        .row > button,
+        .model-row > button {
           min-height: 2.6rem;
         }
         .lines {
@@ -510,13 +511,17 @@
           max-width: 92rem;
           display: grid;
           grid-template-columns: 17rem minmax(0, 1fr);
-          gap: 1.5rem;
+          column-gap: 1.5rem;
+          row-gap: 0;
           align-items: start;
         }
         main > * {
           grid-column: 2;
           min-width: 0;
-          margin-bottom: 0;
+        }
+        /* Vertical rhythm comes from margins, not the row gap, so the empty rows that #side spans add no space. */
+        main > :not(#side) {
+          margin-bottom: 1.25rem;
         }
         main > #side {
           grid-column: 1;
@@ -525,22 +530,39 @@
           top: 13rem;
         }
         .model-row > button:not([hidden]) { min-width: 9.5rem; text-align: center; }
-        .activity { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 0.85rem; line-height: 1.45; max-height: 14rem; overflow-y: auto; }
-        .activity p { margin: 0.2rem 0; }
-        .cpu { display: flex; align-items: center; gap: 0.6rem; margin-top: 1rem; font-size: 0.85rem; }
-        .cpu[hidden] { display: none; }
-        .cpu-bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; flex: none; }
-        .cpu-bars i { display: block; width: 4px; height: 100%; background: #f06292; border-radius: 2px; transform-origin: bottom; animation: cpu-bar 0.9s ease-in-out infinite; }
-        .cpu-bars i:nth-child(2) { animation-delay: -0.2s; }
-        .cpu-bars i:nth-child(3) { animation-delay: -0.4s; }
-        .cpu-bars i:nth-child(4) { animation-delay: -0.6s; }
-        .cpu-bars i:nth-child(5) { animation-delay: -0.8s; }
-        @keyframes cpu-bar { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
-        @media (prefers-reduced-motion: reduce) { .cpu-bars i { animation: none; transform: scaleY(0.6); } }
         #player #media {
           width: 100%;
         }
       }
+      /* Activity log and CPU indicator: top level so they are styled at every width, not only in the wide layout. */
+      .activity {
+        margin-top: 1rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--line-soft);
+        color: var(--muted);
+        font-size: 0.85rem;
+        line-height: 1.45;
+        max-height: 14rem;
+        overflow-y: auto;
+      }
+      /* No divider or gap while the log is still empty. */
+      .activity:empty {
+        margin-top: 0;
+        padding-top: 0;
+        border-top: 0;
+      }
+      .activity p { margin: 0.2rem 0; }
+      .cpu { display: flex; align-items: center; gap: 0.6rem; margin-top: 1rem; font-size: 0.85rem; }
+      .cpu[hidden] { display: none; }
+      .cpu-bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; flex: none; }
+      .cpu-bars i { display: block; width: 4px; height: 100%; background: #f06292; border-radius: 2px; transform-origin: bottom; animation: cpu-bar 0.9s ease-in-out infinite; }
+      .cpu-bars i:nth-child(2) { animation-delay: -0.2s; }
+      .cpu-bars i:nth-child(3) { animation-delay: -0.4s; }
+      .cpu-bars i:nth-child(4) { animation-delay: -0.6s; }
+      .cpu-bars i:nth-child(5) { animation-delay: -0.8s; }
+      @keyframes cpu-bar { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+      @media (prefers-reduced-motion: reduce) { .cpu-bars i { animation: none; transform: scaleY(0.6); } }
+
       /* A verified model: purple; hover or a long press turns it red and shows Clear. */
       .clear-text { display: none; }
       .model-row button[data-state="verified"] { background: #7b1fa2; border-color: #7b1fa2; color: #fff; }
@@ -591,6 +613,17 @@
         flex: 1 1 100%;
         margin: 0;
         font-size: 0.85rem;
+      }
+      /* Buttons inside a sentence are tertiary: quieter than the row buttons, so they do not compete with .primary. */
+      .hint button {
+        padding: 0.15rem 0.6rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        background: transparent;
+        border-color: var(--line-soft);
+      }
+      .hint button:hover {
+        background: rgba(58, 33, 120, 0.6);
       }
     </style>
     <script type="module" src="./src/badge.ts"></script>
