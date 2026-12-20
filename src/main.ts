@@ -475,6 +475,10 @@ const runDownload = async (
     if (!result.ok) throw new Error(result.problems.slice(0, 3).join('; '));
     markDownloaded(button, true, idle);
     showProgress(100, `${name}: downloaded and verified`);
+    // The finished bar would look like work still running, so it hides after a moment.
+    window.setTimeout(() => {
+      progressBox.hidden = true;
+    }, 2500);
   } catch (error) {
     markDownloaded(button, false, idle);
     showProgress(0, `${name} not verified: ${error instanceof Error ? error.message : String(error)}`);
