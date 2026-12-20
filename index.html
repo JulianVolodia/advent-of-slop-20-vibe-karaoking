@@ -72,6 +72,16 @@
         margin-top: 0.4rem;
         color: var(--muted);
       }
+      #suno-link {
+        flex: 1 1 14rem;
+        min-width: 0;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #12063a;
+        color: var(--ink);
+        font: inherit;
+      }
       textarea {
         display: block;
         width: 100%;
@@ -266,6 +276,14 @@
           <button id="random-next" class="primary" type="button">Random Suno song</button>
           <a id="random-link" href="#" target="_blank" rel="noopener" hidden>Open on Suno</a>
         </div>
+        <label style="margin-top: 1rem">
+          Or paste a Suno song link
+          <div class="row" style="margin-top: 0.4rem">
+            <input id="suno-link" type="text" placeholder="https://suno.com/song/…" aria-describedby="suno-message" />
+            <button id="suno-play" type="button">Play</button>
+          </div>
+        </label>
+        <p id="suno-message" class="message" role="status"></p>
         <iframe
           id="suno-player"
           class="suno-player"

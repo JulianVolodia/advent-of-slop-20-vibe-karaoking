@@ -99,17 +99,52 @@ const randomButton = $<HTMLButtonElement>('#random-next');
 const randomLink = $<HTMLAnchorElement>('#random-link');
 const sunoPlayer = $<HTMLIFrameElement>('#suno-player');
 
-randomButton.addEventListener('click', () => {
-  if (sunoSongIds.length === 0) {
-    say('No Suno songs in the list yet.');
-    return;
-  }
-  const id = sunoSongIds[Math.floor(Math.random() * sunoSongIds.length)];
-  if (id === undefined) return;
+const sunoLink = $<HTMLInputElement>('#suno-link');
+const sunoPlay = $<HTMLButtonElement>('#suno-play');
+const sunoMessage = $<HTMLElement>('#suno-message');
+
+// Plays one Suno song with Suno's own embedded player, and points the "Open on Suno" link at it.
+const playSuno = (id: string): void => {
   sunoPlayer.src = `https://suno.com/embed/${id}`;
   randomLink.href = `https://suno.com/song/${id}`;
   sunoPlayer.hidden = false;
   randomLink.hidden = false;
+};
+
+// The song id is the UUID in a suno.com/song/<id> or suno.com/embed/<id> link, or a bare UUID.
+const sunoIdFrom = (text: string): string | null => {
+  const match = /(?:suno\.com\/(?:song|embed)\/)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(
+    text.trim(),
+  );
+  return match?.[1]?.toLowerCase() ?? null;
+};
+
+randomButton.addEventListener('click', () => {
+  if (sunoSongIds.length === 0) {
+    sunoMessage.textContent = 'No Suno songs in the list yet.';
+    return;
+  }
+  const id = sunoSongIds[Math.floor(Math.random() * sunoSongIds.length)];
+  if (id === undefined) return;
+  sunoMessage.textContent = '';
+  playSuno(id);
+});
+
+const playPasted = (): void => {
+  const id = sunoIdFrom(sunoLink.value);
+  if (id === null) {
+    sunoMessage.textContent = 'That is not a Suno song link. It looks like https://suno.com/song/<id>.';
+    return;
+  }
+  sunoMessage.textContent = '';
+  playSuno(id);
+};
+sunoPlay.addEventListener('click', playPasted);
+sunoLink.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    playPasted();
+  }
 });
 
 // ---- Song ----
