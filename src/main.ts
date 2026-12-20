@@ -351,7 +351,7 @@ const accepted: Record<string, boolean> = {};
 
 const markDownloaded = (button: HTMLButtonElement, done: boolean, idle = 'Download'): void => {
   const model = button.dataset.model ?? '';
-  button.textContent = done ? 'Downloaded & Verified' : idle;
+  button.textContent = done ? 'Verified' : idle;
   button.disabled = done || !accepted[model];
   const accept = document.querySelector<HTMLButtonElement>(`[data-accept="${model}"]`);
   if (accept) {
@@ -403,7 +403,9 @@ const runDownload = async (
   showProgress(0, `${name}: starting...`);
   try {
     await download((percent, file) => showProgress(percent, `${name}: ${file} ${percent.toFixed(0)}%`));
+    button.textContent = 'Downloaded';
     showProgress(100, `${name}: checking the file hashes...`);
+    button.textContent = 'Verifying';
     const result = await verify();
     if (!result.ok) throw new Error(result.problems.slice(0, 3).join('; '));
     markDownloaded(button, true, idle);
@@ -422,7 +424,7 @@ const refreshModelButtons = async (): Promise<void> => {
       markDownloaded(button, false);
       continue;
     }
-    button.textContent = 'Checking...';
+    button.textContent = 'Verifying';
     const result = await verifyCachedRepo('transformers-cache', MODEL_REPOS[model], REQUIRED_FILES[model]);
     markDownloaded(button, result.ok);
   }
@@ -479,7 +481,7 @@ const refreshOnnxState = async (): Promise<void> => {
     musicGenerate.disabled = true;
     return;
   }
-  onnxDownload.textContent = 'Checking...';
+  onnxDownload.textContent = 'Verifying';
   const result = await verifyCachedRepo(ONNX_CACHE_NAME, ONNX_REPO, MUSIC_REQUIRED_FILES);
   markDownloaded(onnxDownload, result.ok, MUSIC_IDLE);
   if (!result.ok) showProgress(0, `Music model not verified: ${result.problems.slice(0, 2).join('; ')}`);
