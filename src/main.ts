@@ -189,7 +189,7 @@ const loadSong = (file: File): void => {
   // The lyrics box is left as it is: nothing is refilled from an earlier visit, so every transcription is new.
   say(
     lyricsInput.value.trim() === ''
-      ? `Loaded ${file.name}. Next: step 2, write the lyrics, transcribe them or make them.`
+      ? `Loaded ${file.name}. Next, step 2: get the lyrics. Transcribe the song, write them from the prompt, or paste them.`
       : `Loaded ${file.name}. Next: check the lyrics, then press Time the lyrics.`,
   );
 };
@@ -214,7 +214,7 @@ stableButton.addEventListener('click', () => {
       loadSong(new File([blob], 'Stable Audio clip.wav', { type: 'audio/wav' }));
     })
     .catch((error: unknown) => {
-      say(`The clip did not load: ${error instanceof Error ? error.message : String(error)}`);
+      say(`The clip did not load: ${error instanceof Error ? error.message : String(error)}. Try again, or choose a file.`);
     })
     .finally(() => {
       stableButton.disabled = false;
@@ -234,7 +234,7 @@ sampleButton.addEventListener('click', () => {
       loadSong(new File([blob], 'Jungle Ropes.mp3', { type: 'audio/mpeg' }));
     })
     .catch((error: unknown) => {
-      say(`The sample did not load: ${error instanceof Error ? error.message : String(error)}`);
+      say(`The sample did not load: ${error instanceof Error ? error.message : String(error)}. Try again, or choose a file.`);
     })
     .finally(() => {
       sampleButton.disabled = false;
@@ -255,12 +255,12 @@ media.addEventListener('durationchange', () => {
 
 toSyncButton.addEventListener('click', () => {
   if (objectUrl === null) {
-    say('Load a song first: pick a file in step 1, or load one of the two samples.');
+    say('Choose a song first (step 1): pick a file, or load the Stable Audio clip or the sample song.');
     return;
   }
   const parsed = parseLyrics(lyricsInput.value);
   if (parsed.length === 0) {
-    say('Add the lyrics first (step 2): paste them, transcribe the song or write them from the prompt.');
+    say('Add the lyrics first (step 2): paste them, transcribe the song, or write them from the prompt.');
     return;
   }
   const saved = load();
@@ -276,19 +276,19 @@ const transcribeButton = $<HTMLButtonElement>('#transcribe');
 
 transcribeButton.addEventListener('click', () => {
   if (currentFile === null || songKey === '') {
-    say('Load a song first: pick a file in step 1, or load one of the two samples.');
+    say('Choose a song first (step 1): pick a file, or load the Stable Audio clip or the sample song.');
     return;
   }
   if (lyricsInput.value.trim() !== '' && !window.confirm('Replace the lyrics in the box with the transcription?')) return;
   const key = songKey;
   const file = currentFile;
   busy(true);
-  say('Starting the transcription. The first run downloads the speech model (about 700 MB).');
+  say('Transcribing the song. This can take a few minutes. The first run also downloads the speech model (about 700 MB).');
   // The speech model runs in a Web Worker, so the page keeps responding while it listens.
   void transcribeInWorker(file, say)
     .then((segments) => {
       if (segments.length === 0) {
-        say('Nothing was heard in this song. Paste the lyrics instead.');
+        say('No speech was found in this song. Paste the lyrics instead.');
         return;
       }
       const text = segments.map((segment) => segment.text).join('\n');
@@ -302,7 +302,7 @@ transcribeButton.addEventListener('click', () => {
       say(`Transcribed ${segments.length} lines. Check the text, then press Time the lyrics.`);
     })
     .catch((error: unknown) => {
-      say(`Transcription failed: ${error instanceof Error ? error.message : String(error)}`);
+      say(`Transcription failed: ${error instanceof Error ? error.message : String(error)}. Try again, or paste the lyrics.`);
     })
     .finally(() => {
       busy(false);
@@ -333,7 +333,7 @@ const showProgress = (percent: number, label: string, overall = false): void => 
 // Generate is enabled once the music model is downloaded and its hashes match.
 const refreshMusicState = (): void => {
   musicHint.textContent = musicReady
-    ? 'The generated clip replaces the song loaded now.'
+    ? 'Generating replaces the song loaded now.'
     : 'Generating needs the music model: download it in Models first.';
   musicGenerate.disabled = working || !musicReady;
 };
@@ -502,7 +502,7 @@ const runDownload = async (
     }, 2500);
   } catch (error) {
     markDownloaded(button, false, idle);
-    showProgress(0, `${name} not verified: ${error instanceof Error ? error.message : String(error)}`);
+    showProgress(0, `${name} not verified: ${error instanceof Error ? error.message : String(error)}. Click Download to try again.`);
     cpuStop();
   }
 };
@@ -584,7 +584,7 @@ const refreshOnnxState = async (): Promise<void> => {
   onnxDownload.disabled = true;
   const result = await verifyCachedRepo(ONNX_CACHE_NAME, ONNX_REPO, MUSIC_REQUIRED_FILES);
   markDownloaded(onnxDownload, result.ok, MUSIC_IDLE);
-  if (!result.ok) showProgress(0, `Music model not verified: ${result.problems.slice(0, 2).join('; ')}`);
+  if (!result.ok) showProgress(0, `Music model not verified: ${result.problems.slice(0, 2).join('; ')}. Click Download to fetch it again.`);
   musicReady = result.ok;
   musicGenerate.disabled = !result.ok;
 };
@@ -617,7 +617,7 @@ onnxClear.addEventListener('click', () => {
   unloadMusicInWorker()
     .then(() => clearOnnxModel())
     .catch((error: unknown) => {
-      onnxState.textContent = `Could not remove it: ${error instanceof Error ? error.message : String(error)}`;
+      onnxState.textContent = `Could not remove the music model: ${error instanceof Error ? error.message : String(error)}. Try again.`;
     })
     .finally(() => {
       void refreshOnnxState();
@@ -636,7 +636,7 @@ const gridLength = (count: number): number => Math.min(120, Math.ceil(INTRO_SECO
 musicGenerate.addEventListener('click', () => {
   const prompt = musicPrompt.value.trim();
   if (prompt === '') {
-    say('Write a music prompt first.');
+    say('Write a music prompt first, describing the sound you want.');
     return;
   }
   // With lyrics in the box, the clip is as long as they need, and each line starts on a steady grid in it.
@@ -644,7 +644,7 @@ musicGenerate.addEventListener('click', () => {
   const seconds = written.length > 0 ? gridLength(written.length) : Math.min(120, Math.max(5, Number(musicSeconds.value) || 30));
   musicSeconds.value = String(seconds);
   busy(true);
-  say(`Generating ${seconds} s of music. The first clip takes longer, while the model loads.`);
+  say(`Generating ${seconds} s of music. This can take a few minutes; the first clip is slower while the model loads.`);
   cpuStart('Making the music');
   generateMusicInWorker(prompt, seconds, {
     stage: (text) => {
@@ -666,7 +666,7 @@ musicGenerate.addEventListener('click', () => {
       say(`Music ready. The ${written.length} lines start every ${LINE_SECONDS} s on the grid. Press Time the lyrics to adjust them.`);
     })
     .catch((error: unknown) => {
-      say(`The music was not made: ${error instanceof Error ? error.message : String(error)}`);
+      say(`The music was not made: ${error instanceof Error ? error.message : String(error)}. Try again, or change the prompt.`);
     })
     .finally(() => {
       busy(false);
@@ -694,7 +694,7 @@ lyricsFromPromptButton.addEventListener('click', () => {
   }
   busy(true);
   cpuStart('Writing the lyrics');
-  say('Starting the language model. The first run downloads it (about 800 MB).');
+  say('Starting the language model. The first run also downloads it (about 800 MB), which can take a while.');
   void finishVerseInWorker(
     '',
     say,
@@ -706,14 +706,14 @@ lyricsFromPromptButton.addEventListener('click', () => {
   )
     .then((lines) => {
       if (lines.length === 0) {
-        say('No lyrics came out. Try again.');
+        say('No lyrics came out. Try again, or change the music prompt.');
         return;
       }
       lyricsInput.value = lines.join('\n');
       say(`Wrote ${lines.length} lines from the prompt. Check them, then press Time the lyrics.`);
     })
     .catch((error: unknown) => {
-      say(`Writing the lyrics failed: ${error instanceof Error ? error.message : String(error)}`);
+      say(`Writing the lyrics failed: ${error instanceof Error ? error.message : String(error)}. Try again, or paste the lyrics.`);
     })
     .finally(() => {
       busy(false);
@@ -724,11 +724,11 @@ lyricsFromPromptButton.addEventListener('click', () => {
 finishVerseButton.addEventListener('click', () => {
   const current = lyricsInput.value.trim();
   if (current === '') {
-    say('Paste or transcribe some lyrics first. Finish the verse adds lines after them.');
+    say('Add some lyrics first: paste them or transcribe the song. Finish the verse adds lines after them.');
     return;
   }
   busy(true);
-  say('Starting the language model. The first run downloads it (about 800 MB).');
+  say('Starting the language model. The first run also downloads it (about 800 MB), which can take a while.');
   // The language model runs in a Web Worker. The text appears in the box as the model writes it.
   void finishVerseInWorker(current, say, (written) => {
     lyricsInput.value = `${current}\n\n${written}`;
@@ -743,7 +743,7 @@ finishVerseButton.addEventListener('click', () => {
       say(`Added ${added.length} lines. Check them, then press Time the lyrics.`);
     })
     .catch((error: unknown) => {
-      say(`Finishing the verse failed: ${error instanceof Error ? error.message : String(error)}`);
+      say(`Finishing the verse failed: ${error instanceof Error ? error.message : String(error)}. Try again.`);
     })
     .finally(() => {
       busy(false);
@@ -775,8 +775,8 @@ const renderSync = (): void => {
   const index = firstUntimed();
   const done = index >= lines.length;
   const current = lines[index - 1];
-  syncNow.textContent = index === 0 ? 'Press Play, then tap at the first line.' : (current?.text ?? '');
-  syncNext.textContent = done ? 'All lines timed. Press Done to sing.' : (lines[index]?.text ?? '');
+  syncNow.textContent = index === 0 ? 'Press Play, then tap Next line as the first line starts.' : (current?.text ?? '');
+  syncNext.textContent = done ? 'All lines are timed. Press Done, sing.' : (lines[index]?.text ?? '');
   syncCount.textContent = `${Math.min(index, lines.length)} of ${lines.length} timed`;
   syncTap.disabled = done;
   // The primary (pink) button is the next step: Next line while lines are left, then Done.

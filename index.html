@@ -579,32 +579,32 @@
 
       <section id="setup" class="panel">
         <p>
-          Three steps: 1. choose a song, 2. get the lyrics, 3. tap along once to time them, then sing. Nothing is
+          Three steps: 1. choose a song, 2. get the lyrics, 3. time them by tapping along once, then sing. Nothing is
           uploaded: the song stays in this browser.
         </p>
         <div class="setup-grid">
         <div class="col">
         <label>
-          1. Song: an audio or video file from your computer
+          1. Choose a song: an audio or video file from your computer
           <input id="file" type="file" accept="audio/*,video/*" />
         </label>
         <p class="hint" style="margin: 0 0 1rem">
-          <strong class="no-file">No file at hand?</strong> <button id="load-stable" type="button">load the Stable Audio clip</button> (30 s instrumental, Stable Audio 3 Small),
-          or <button id="load-sample" type="button">load the sample song</button> (Jungle Ropes, made with
+          <strong class="no-file">No file?</strong> <button id="load-stable" type="button">Load the Stable Audio clip</button> (30 s instrumental, made with Stable Audio 3 Small),
+          or <button id="load-sample" type="button">Load the sample song</button> (Jungle Ropes, made with
           Suno).
         </p>
         <label>
-          Or make one: music prompt (instrumental, Stable Audio 3 Small on this computer)
+          Or make one: a music prompt (instrumental, made on this computer with Stable Audio 3 Small)
           <textarea id="music-prompt" rows="2" style="min-height: 0; height: 4.2rem" placeholder="Building choral pop, cymbal swells rise from near-silence into a full layered mix; warm mid-range, many-voiced harmonies grow from soft and close to a broad blended chorus with powerful full-voice belts; gentle piano and bells open into warm strings, steady drums, and ringing cymbals; unhurried mid-tempo">Building choral pop, cymbal swells rise from near-silence into a full layered mix; warm mid-range, many-voiced harmonies grow from soft and close to a broad blended chorus with powerful full-voice belts; gentle piano and bells open into warm strings, steady drums, and ringing cymbals; unhurried mid-tempo</textarea>
         </label>
         <div class="row">
           <label>Seconds <input id="music-seconds" type="number" min="5" max="120" value="30" style="width: 5rem" /></label>
           <button id="music-generate" type="button">Generate the music</button>
         </div>
-        <p id="music-hint" class="hint">Needs the music model: download it in Models first.</p>
+        <p id="music-hint" class="hint">Generating needs the music model. Download it in Models first.</p>
         <label style="margin-top: 0.8rem">
-          2. Lyrics: one line per row
-          <textarea id="lyrics" rows="5" placeholder="Paste the lyrics here, or fill them in with the buttons below."></textarea>
+          2. Get the lyrics: one line per row
+          <textarea id="lyrics" rows="5" placeholder="Paste your lyrics here, or fill this box with one of the buttons below."></textarea>
         </label>
         <div class="row">
           <button id="transcribe" type="button">Transcribe the song</button>
@@ -612,14 +612,15 @@
           <button id="lyrics-from-prompt" type="button">Write the lyrics from the prompt</button>
         </div>
         <p class="hint">
-          Transcribe fills the lyrics from the song. Finish the verse adds lines after yours. Write the lyrics from the
-          prompt writes a new song text from the music prompt. Each model downloads on first use (see Models).
+          Transcribe the song fills the box from the audio (speech model). Finish the verse adds lines after yours.
+          Write the lyrics from the prompt writes new lyrics from the music prompt (language model). The first use of
+          each model downloads it; see Models.
         </p>
-        <p class="hint" style="margin-top: 0.8rem">3. Time: play the song and tap each line. Changing the lyrics afterwards clears the timing.</p>
+        <p class="hint" style="margin-top: 0.8rem">3. Time the lyrics: play the song and tap each line once. Changing the lyrics later clears the timing.</p>
         <div class="row">
           <button id="to-sync" class="primary" type="button">Time the lyrics</button>
         </div>
-        <p id="setup-message" class="message" role="status"></p>
+        <p id="setup-message" class="message" role="status">Start with step 1: choose a song.</p>
         </div>
         <div class="col">
         <div id="models" class="models">
@@ -641,6 +642,7 @@
             <progress id="onnx-progress" max="1" value="0" hidden></progress>
             <p id="onnx-state" class="hint" aria-live="polite"></p>
           </div>
+          <p class="hint">To use a model, press Accept (it opens the licence page), then Download. Each one is stored in this browser.</p>
         </div>
         </div>
         </div>
@@ -661,8 +663,8 @@
 
       <section id="sync" class="panel" hidden>
         <p class="hint">
-          Press Play, then tap Next line (or press Space) at the exact moment each line starts. Undo removes the last
-          tap. Back to lyrics keeps the timing you have.
+          Press Play, then tap Next line (or press Space) as each line starts. Undo removes the last tap. Go back to
+          lyrics keeps the timing so far.
         </p>
         <div id="sync-now" class="now"></div>
         <div id="sync-next" class="next"></div>
@@ -673,7 +675,7 @@
           <span id="sync-count" class="count"></span>
         </div>
         <div class="row" style="margin-top: 1rem">
-          <button id="sync-back" type="button">Back to lyrics</button>
+          <button id="sync-back" type="button">Go back to lyrics</button>
           <button id="sync-done" type="button">Done, sing</button>
         </div>
       </section>
@@ -681,7 +683,7 @@
       <section id="sing" hidden>
         <p class="hint">
           Click a line to jump to it. Space plays or pauses. Dimmed lines are not timed yet. The timing is saved for this
-          song.
+          song in this browser.
         </p>
         <div id="lines" class="lines"></div>
         <div class="row stage-bar">
@@ -691,7 +693,7 @@
         </div>
         <div class="row stage-bar">
           <button id="retime" type="button">Re-time all lines</button>
-          <button id="new-song" type="button">Change song or lyrics</button>
+          <button id="new-song" type="button">Change the song or lyrics</button>
         </div>
       </section>
     </main>
