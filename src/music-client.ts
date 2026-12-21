@@ -46,19 +46,20 @@ const send = (request: MusicRequest, onReply: (reply: MusicReply) => void): Prom
     getWorker().postMessage(request);
   });
 
-// Makes the clip in the worker. The stage text and the diffusion steps are reported as they happen.
+// Makes the clip in the worker from a style text and the lyrics. The length follows the lyrics.
+// The stage text and the diffusion steps are reported as they happen.
 export const generateMusicInWorker = async (
   prompt: string,
-  seconds: number,
+  lyrics: string,
   callbacks: { stage: (text: string) => void; step: (step: number, total: number) => void },
-): Promise<Blob> => {
+): Promise<{ blob: Blob; seconds: number }> => {
   const id = nextId++;
-  const reply = await send({ id, type: 'generate', prompt, seconds }, (message) => {
+  const reply = await send({ id, type: 'generate', prompt, lyrics }, (message) => {
     if (message.type === 'stage') callbacks.stage(message.text);
     else if (message.type === 'step') callbacks.step(message.step, message.total);
   });
   if (reply.type !== 'done') throw new Error('The music worker sent an unexpected reply');
-  return new Blob([reply.wav], { type: 'audio/wav' });
+  return { blob: new Blob([reply.wav], { type: 'audio/wav' }), seconds: reply.seconds };
 };
 
 // Frees the engine inside the worker. Nothing to do when no worker was ever started.

@@ -16,6 +16,10 @@ storage, keyed by the file's name and size. Space plays and pauses while singing
 - Instrumental `public/christmas-small.wav`, 30 s: generated locally with
   [Stable Audio 3 Small](https://huggingface.co/stabilityai/stable-audio-3-small-music) under the Stability AI
   Community License. Not used by the page yet.
+- Music model, downloaded at run time when the person accepts it in Models: ACE-Step 1.5 (turbo), MIT licence, as ONNX
+  weights from [julianvolodia/ace-step-1.5-onnx](https://huggingface.co/julianvolodia/ace-step-1.5-onnx), converted
+  from [ACE-Step/ACE-Step-1.5](https://github.com/ACE-Step/ACE-Step-1.5). The weights are int8 for the encoders and the
+  diffusion model, with the tokenizer and two small tables.
 - Speech and language models are downloaded at run time from the [Hugging Face](https://huggingface.co) hub:
   `onnx-community/whisper-small` and `onnx-community/Qwen2.5-0.5B-Instruct`.
 - The preview picture was taken from the page itself.

@@ -788,18 +788,6 @@
         line-height: 1.25;
         color: var(--gold);
       }
-      .soon-badge {
-        display: inline-block;
-        margin-left: 0.4rem;
-        padding: 0.1rem 0.5rem;
-        border-radius: 999px;
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        vertical-align: middle;
-        color: #1a1200;
-        background: var(--gold);
-      }
       .path-card-text {
         font-size: 0.95rem;
         font-weight: 500;
@@ -1107,7 +1095,7 @@
               <span class="path-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z" /></svg>
               </span>
-              <span class="path-card-title">Generated music and lyrics <span class="soon-badge">ACE 1.5 soon</span></span>
+              <span class="path-card-title">Generated music and lyrics</span>
               <span class="path-card-text">Describe a style, add an optional topic, write the lyrics, then generate the music.</span>
               <span class="path-go">Start →</span>
             </button>
@@ -1135,7 +1123,7 @@
           Or try <button id="load-jingle" type="button">Load "Jingle Bells, Jungle Ropes"</button> (made with Suno).
         </p>
         <label data-paths="generated">
-          <span class="step-no" data-step="style">1</span>. Music style (required): describe the sound (instrumental, made on this computer with Stable Audio 3 Small)
+          <span class="step-no" data-step="style">1</span>. Music style (required): describe the sound (ACE-Step 1.5 sings your lyrics, made in this browser)
           <textarea id="music-prompt" rows="2" style="min-height: 0; height: 4.2rem" placeholder="Building choral pop, cymbal swells rise from near-silence into a full layered mix; warm mid-range, many-voiced harmonies grow from soft and close to a broad blended chorus with powerful full-voice belts; gentle piano and bells open into warm strings, steady drums, and ringing cymbals; unhurried mid-tempo">Building choral pop, cymbal swells rise from near-silence into a full layered mix; warm mid-range, many-voiced harmonies grow from soft and close to a broad blended chorus with powerful full-voice belts; gentle piano and bells open into warm strings, steady drums, and ringing cymbals; unhurried mid-tempo</textarea>
         </label>
         <label data-paths="generated">
@@ -1176,7 +1164,7 @@
             <span class="models-chips" aria-hidden="true">
               <span class="chip" title="Speech: Whisper medium, about 700 MB. Needed for Transcribe the song.">Speech</span>
               <span class="chip" title="Language: Qwen 2.5 0.5B, about 800 MB. Needed to write or finish lyrics.">Language</span>
-              <span class="chip" title="Music: Stable Audio 3 Small, about 640 MB. Needed to generate music.">Music</span>
+              <span class="chip" title="Music: ACE-Step 1.5, about 4 GB. Needed to generate music.">Music</span>
             </span>
             <button id="models-toggle" type="button" aria-expanded="true" aria-controls="models-body">Hide</button>
           </div>
@@ -1192,7 +1180,7 @@
             <button type="button" data-clear-model="language" hidden>Clear</button>
           </div>
           <div class="model-row" id="onnx-block" data-paths="generated">
-            <span><strong>Music</strong>: Stable Audio 3 Small (about 640 MB)</span>
+            <span><strong>Music</strong>: ACE-Step 1.5 (about 4 GB)</span>
             <button id="onnx-download" type="button" data-model="music" data-idle="Download" disabled>Checking...</button>
             <button id="onnx-clear" type="button" hidden>Clear</button>
             <progress id="onnx-progress" max="1" value="0" hidden></progress>

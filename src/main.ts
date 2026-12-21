@@ -2,7 +2,7 @@
 // Everything runs in this browser. The song is read from a local file and never uploaded anywhere.
 
 import { finishVerseInWorker, loadModelInWorker, transcribeInWorker } from './worker-client';
-import { clearOnnxModel, downloadOnnxModel, ONNX_CACHE_NAME, ONNX_REPO, onnxModelStored } from './music-onnx';
+import { ACE_CACHE_NAME, ACE_REPO, ACE_REQUIRED_FILES, aceModelStored, clearAceModel, downloadAceModel } from './music-ace';
 import { generateMusicInWorker, unloadMusicInWorker } from './music-client';
 import { verifyCachedRepo, type VerifyResult } from './verify';
 
@@ -523,26 +523,7 @@ const REQUIRED_FILES: Record<'speech' | 'language', string[]> = {
   language: ['onnx/model_q4.onnx', 'tokenizer.json', 'config.json'],
 };
 
-const MUSIC_REQUIRED_FILES = [
-  'onnx/dit_q4.onnx',
-  'onnx/dit_q4_chunk_0.data',
-  'onnx/dit_q4_chunk_1.data',
-  'onnx/dit_q4_chunk_2.data',
-  'onnx/dit_q4_chunk_3.data',
-  'onnx/text_encoder_q4.onnx',
-  'onnx/text_encoder_q4_chunk_0.data',
-  'onnx/text_encoder_q4_chunk_1.data',
-  'onnx/text_encoder_q4_chunk_2.data',
-  'onnx/decoder_q4.onnx',
-  'onnx/decoder_q4_chunk_0.data',
-  'onnx/number_conditioner.onnx',
-  'onnx/text_encoder_q4_chunks.json',
-  'onnx/dit_q4_chunks.json',
-  'onnx/decoder_q4_chunks.json',
-  'onnx/number_conditioner_chunks.json',
-  'tokenizer/tokenizer.json',
-  'tokenizer/tokenizer_config.json',
-];
+const MUSIC_REQUIRED_FILES = ACE_REQUIRED_FILES;
 
 const modelCached = async (repo: string): Promise<boolean> => {
   if (typeof caches === 'undefined') return false;
@@ -644,7 +625,7 @@ const armLongPress = (button: HTMLButtonElement): void => {
 const LICENCE_PAGES: Record<string, string> = {
   speech: 'https://huggingface.co/openai/whisper-medium',
   language: 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct',
-  music: 'https://huggingface.co/lsb/stable-audio-3-small-music-onnx',
+  music: 'https://huggingface.co/julianvolodia/ace-step-1.5-onnx',
 };
 
 // Accept opens the model's licence page; the same button then reads Download.
@@ -769,7 +750,7 @@ const MUSIC_IDLE = 'Download';
 
 // The music model is Downloaded & Verified only when its files are stored and their hashes match Hugging Face.
 const refreshOnnxState = async (): Promise<void> => {
-  const stored = await onnxModelStored();
+  const stored = await aceModelStored();
   onnxClear.hidden = true;
   onnxClear.disabled = !stored;
   if (!stored) {
@@ -780,7 +761,7 @@ const refreshOnnxState = async (): Promise<void> => {
   }
   onnxDownload.textContent = 'Checking...';
   onnxDownload.disabled = true;
-  const result = await verifyCachedRepo(ONNX_CACHE_NAME, ONNX_REPO, MUSIC_REQUIRED_FILES);
+  const result = await verifyCachedRepo(ACE_CACHE_NAME, ACE_REPO, MUSIC_REQUIRED_FILES);
   markDownloaded(onnxDownload, result.ok, MUSIC_IDLE);
   if (!result.ok) showProgress(0, `Music model not verified: ${result.problems.slice(0, 2).join('; ')}. Click Download to fetch it again.`);
   musicReady = result.ok;
@@ -799,21 +780,21 @@ onnxDownload.addEventListener('click', () => {
     onnxDownload,
     MUSIC_IDLE,
     (onProgress) =>
-      downloadOnnxModel((progress) => {
+      downloadAceModel((progress) => {
         const fraction = progress.total > 0 ? progress.loaded / progress.total : 0;
         onProgress(fraction * 100, progress.file);
       }),
-    () => verifyCachedRepo(ONNX_CACHE_NAME, ONNX_REPO, MUSIC_REQUIRED_FILES),
+    () => verifyCachedRepo(ACE_CACHE_NAME, ACE_REPO, MUSIC_REQUIRED_FILES),
   ).finally(() => {
     void refreshOnnxState();
   });
 });
 
 onnxClear.addEventListener('click', () => {
-  if (!window.confirm('Remove the downloaded music model? It is about 640 MB and downloads again when needed.')) return;
+  if (!window.confirm('Remove the downloaded music model? It is about 4 GB and downloads again when needed.')) return;
   onnxClear.disabled = true;
   unloadMusicInWorker()
-    .then(() => clearOnnxModel())
+    .then(() => clearAceModel())
     .catch((error: unknown) => {
       onnxState.textContent = `Could not remove the music model: ${error instanceof Error ? error.message : String(error)}. Try again.`;
     })
@@ -825,43 +806,36 @@ onnxClear.addEventListener('click', () => {
 void refreshOnnxState();
 
 // The clip is made in this browser and loads into the player like a file picked from the disk.
-// The grid the lyrics are placed on: a short intro, then one line every LINE_SECONDS.
-const INTRO_SECONDS = 4;
-const LINE_SECONDS = 2.6;
-const gridStarts = (count: number): number[] => Array.from({ length: count }, (_, i) => INTRO_SECONDS + i * LINE_SECONDS);
-const gridLength = (count: number): number => Math.min(120, Math.ceil(INTRO_SECONDS + count * LINE_SECONDS + 2));
-
+// ACE-Step sings on its own timing, so the lyric lines are not put on a grid: the person taps them in afterwards.
 musicGenerate.addEventListener('click', () => {
   const prompt = musicPrompt.value.trim();
   if (prompt === '') {
     say('Write a music prompt first, describing the sound you want.');
     return;
   }
-  // With lyrics in the box, the clip is as long as they need, and each line starts on a steady grid in it.
-  const written = parseLyrics(lyricsInput.value);
-  const seconds = written.length > 0 ? gridLength(written.length) : Math.min(120, Math.max(5, Number(musicSeconds.value) || 30));
-  musicSeconds.value = String(seconds);
+  // The clip length follows the lyrics; the engine picks it and reports it back.
+  const lyrics = lyricsInput.value.trim();
   busy(true);
-  say(`Generating ${seconds} s of music. This can take a few minutes; the first clip is slower while the model loads.`);
+  say('Making the music. The length follows the lyrics. The first clip is slower while the engine loads.');
   cpuStart('Making the music');
-  generateMusicInWorker(prompt, seconds, {
+  generateMusicInWorker(prompt, lyrics, {
     stage: (text) => {
       logActivity(text);
       cpuUpdate(text);
     },
     step: (step, total) => showProgress((step / total) * 100, `Music: step ${step} of ${total}`, true),
   })
-    .then((blob) => {
+    .then(({ blob, seconds }) => {
+      musicSeconds.value = String(seconds);
       loadSong(new File([blob], 'Generated music.wav', { type: 'audio/wav' }));
+      const written = parseLyrics(lyrics);
       if (written.length === 0) {
-        say('Music ready. It is loaded as the song. Next: step 2, the lyrics.');
+        say(`Music ready, ${seconds} s. It is loaded as the song. Next: step 2, the lyrics.`);
         return;
       }
-      // The lines are placed on the grid and saved with this song, so the singing view is in step with the music.
-      const starts = gridStarts(written.length);
-      lines = written.map((line, i) => ({ text: line.text, start: starts[i] ?? null }));
+      lines = written.map((line) => ({ text: line.text, start: null }));
       save();
-      say(`Music ready. The ${written.length} lines start every ${LINE_SECONDS} s on the grid. Press Time the lyrics to adjust them.`);
+      say(`Music ready, ${seconds} s. The lyrics are not timed yet: tap along to place them.`);
     })
     .catch((error: unknown) => {
       say(`The music was not made: ${error instanceof Error ? error.message : String(error)}. Try again, or change the prompt.`);
