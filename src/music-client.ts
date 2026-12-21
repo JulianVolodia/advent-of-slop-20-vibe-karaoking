@@ -40,6 +40,17 @@ const getWorker = (): Worker => {
   return worker;
 };
 
+// Stops the music being made: the request fails with this message, and the worker is ended, which frees its memory.
+// The next request starts a new worker and loads the model again from the browser's cache.
+export const stopMusicJob = (): void => {
+  for (const [id, entry] of waiting) {
+    waiting.delete(id);
+    entry.reject(new Error('Stopped by you.'));
+  }
+  worker?.terminate();
+  worker = null;
+};
+
 const send = (request: MusicRequest, onReply: (reply: MusicReply) => void): Promise<MusicReply> =>
   new Promise((resolve, reject) => {
     waiting.set(request.id, { resolve, reject, onReply });

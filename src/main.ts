@@ -1,9 +1,10 @@
 // Vibe karaoking: a song from the person's own computer, their lyrics, and one pass of tapping to time them.
 // Everything runs in this browser. The song is read from a local file and never uploaded anywhere.
 
-import { finishVerseInWorker, loadModelInWorker, transcribeInWorker } from './worker-client';
+import { finishVerseInWorker, loadModelInWorker, stopWorkerJobs, transcribeInWorker } from './worker-client';
 import { ACE_CACHE_NAME, ACE_REPO, ACE_REQUIRED_FILES, aceModelStored, clearAceModel, downloadAceModel } from './music-ace';
-import { generateMusicInWorker, unloadMusicInWorker } from './music-client';
+import { generateMusicInWorker, stopMusicJob, unloadMusicInWorker } from './music-client';
+import { lyricSeconds } from './ace-plan';
 import { verifyCachedRepo, type VerifyResult } from './verify';
 
 type Line = { text: string; start: number | null };
@@ -228,8 +229,10 @@ let musicReady = false;
 // While one slow job runs (transcribing, finishing the verse, melody, music, loading), the other jobs and the
 // lyrics box wait, so one job cannot overwrite what another is writing.
 let working = false;
+const stopButton = $<HTMLButtonElement>('#stop-job');
 const busy = (on: boolean): void => {
   working = on;
+  stopButton.hidden = !on;
   for (const button of [transcribeButton, finishVerseButton, lyricsFromPromptButton, toSyncButton, jingleButton]) {
     button.disabled = on;
   }
@@ -237,6 +240,18 @@ const busy = (on: boolean): void => {
   fileInput.disabled = on;
   lyricsInput.readOnly = on;
 };
+
+// Stop ends whatever job is running (writing lyrics, transcribing, making music). Nothing is written to the lyrics box
+// or the song. The "Stopped" message is set after the job's own error handler has run, so it replaces that message.
+stopButton.addEventListener('click', () => {
+  stopButton.disabled = true;
+  stopWorkerJobs();
+  stopMusicJob();
+  window.setTimeout(() => {
+    say('Stopped. Nothing was changed.');
+    stopButton.disabled = false;
+  }, 0);
+});
 
 const fmt = (seconds: number): string => {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -815,8 +830,10 @@ musicGenerate.addEventListener('click', () => {
   }
   // The clip length follows the lyrics; the engine picks it and reports it back.
   const lyrics = lyricsInput.value.trim();
-  // The length is the Seconds box (30 s by default, up to 120 s). Longer lyrics make the clip longer than that.
-  const requested = Math.min(120, Math.max(10, Number(musicSeconds.value) || 30));
+  // An empty Seconds box makes the length follow the number of sung lines; a number is used as given (10 to 120 s).
+  // Longer lyrics still make the clip longer than that.
+  const typed = musicSeconds.value.trim();
+  const requested = typed === '' ? lyricSeconds(lyrics) : Math.min(120, Math.max(10, Number(typed) || 30));
   busy(true);
   say(`Making ${requested} s of music. The first clip is slower while the engine loads.`);
   cpuStart('Making the music');
@@ -828,7 +845,6 @@ musicGenerate.addEventListener('click', () => {
     step: (step, total) => showProgress((step / total) * 100, `Music: step ${step} of ${total}`, true),
   })
     .then(({ blob, seconds }) => {
-      musicSeconds.value = String(seconds);
       loadSong(new File([blob], 'Generated music.wav', { type: 'audio/wav' }));
       const written = parseLyrics(lyrics);
       if (written.length === 0) {

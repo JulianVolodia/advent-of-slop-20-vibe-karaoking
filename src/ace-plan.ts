@@ -19,6 +19,18 @@ export const promptText = (caption: string, seconds: number): string =>
 
 export const lyricText = (lyrics: string): string => `# Languages\n${LANGUAGE}\n\n# Lyric\n${lyrics}<|endoftext|>`;
 
+// About how long the lyrics take to sing: a sung line is about 3.5 s, plus 4 s before the first line. Section headers
+// such as [Verse 1] and blank lines do not count. The result is even and within the limits.
+export const SECONDS_PER_LINE = 3.5;
+export const lyricSeconds = (lyrics: string): number => {
+  const sung = lyrics
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !/^\[.*\]$/.test(line)).length;
+  const raw = sung * SECONDS_PER_LINE + 4;
+  return Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, Math.ceil(raw / 2) * 2));
+};
+
 // Picks the clip length: the requested length, rounded up to an even number and kept within the limits, or longer
 // when the text needs it. The condition sequence (style tokens + lyric tokens + 1) has to fit in half the latent frames,
 // the DiT's limit. The style text states the length, so its token count is asked for each length.

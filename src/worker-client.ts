@@ -84,6 +84,19 @@ export const transcribeInWorker = async (file: File, status: (text: string) => v
   return reply.segments;
 };
 
+export const STOPPED_MESSAGE = 'Stopped by you.';
+
+// Stops the job that is running: every waiting request fails with STOPPED_MESSAGE, and the worker is ended, which
+// frees its memory. The next request starts a new worker and loads the model again from the browser's cache.
+export const stopWorkerJobs = (): void => {
+  for (const [id, entry] of waiting) {
+    waiting.delete(id);
+    entry.reject(new Error(STOPPED_MESSAGE));
+  }
+  worker?.terminate();
+  worker = null;
+};
+
 export const finishVerseInWorker = async (
   lyrics: string,
   status: (text: string) => void,

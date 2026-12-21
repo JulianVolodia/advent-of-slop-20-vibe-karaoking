@@ -1145,9 +1145,9 @@
           <span data-paths="generated">Write the lyrics from the prompt writes new lyrics from the music style and the song topic (language model).</span>
           The first use of each model downloads it; see Models.
         </p>
-        <p class="hint" style="margin-top: 0.8rem" data-paths="generated"><span class="step-no" data-step="generate">4</span>. Generate the music from the lyrics: the clip is the Seconds you set (30 by default, up to 120), longer if the lines need more.</p>
+        <p class="hint" style="margin-top: 0.8rem" data-paths="generated"><span class="step-no" data-step="generate">4</span>. Generate the music from the lyrics: the clip length follows the sung lines (about 3.5 s each), or the Seconds you type (10 to 120).</p>
         <div class="row" data-paths="generated">
-          <label>Seconds <input id="music-seconds" type="number" min="10" max="120" value="30" style="width: 5rem" /></label>
+          <label>Seconds <input id="music-seconds" type="number" min="10" max="120" value="" placeholder="auto" style="width: 5rem" /></label>
           <button id="music-generate" type="button">Generate the music</button>
         </div>
         <p id="music-hint" class="hint" data-paths="generated">Generating needs the music model. Download it in Models first.</p>
@@ -1204,6 +1204,7 @@
           <span class="cpu-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
           <span id="cpu-label"></span>
         </div>
+        <button id="stop-job" type="button" hidden>Stop</button>
         <div id="activity" class="activity" aria-live="polite"></div>
       </aside>
 

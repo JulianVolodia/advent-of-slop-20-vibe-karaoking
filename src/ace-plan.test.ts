@@ -1,13 +1,22 @@
 // Tests for the pure parts of the ACE-Step engine. Run with `pnpm test`; no models or browser are needed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseSeconds, DEFAULT_SECONDS, FRAMES_PER_SECOND, halfToFloat, lyricText, MAX_SECONDS, MIN_SECONDS, metas, promptText } from './ace-plan.ts';
+import { chooseSeconds, DEFAULT_SECONDS, FRAMES_PER_SECOND, halfToFloat, lyricSeconds, lyricText, MAX_SECONDS, MIN_SECONDS, metas, promptText } from './ace-plan.ts';
 
 test('the clip length limits: 10 to 120 s, default 30 s', () => {
   assert.equal(FRAMES_PER_SECOND, 25);
   assert.equal(MIN_SECONDS, 10);
   assert.equal(MAX_SECONDS, 120);
   assert.equal(DEFAULT_SECONDS, 30);
+});
+
+test('the length follows the number of sung lines', () => {
+  assert.equal(lyricSeconds(''), MIN_SECONDS);
+  assert.equal(lyricSeconds('[Verse 1]\n\none\ntwo\n'), 12);
+  const twelve = Array.from({ length: 12 }, (_, i) => `line ${i}`).join('\n');
+  assert.equal(lyricSeconds(`[Verse 1]\n${twelve}\n[Chorus]`), 46);
+  const many = Array.from({ length: 200 }, (_, i) => `line ${i}`).join('\n');
+  assert.equal(lyricSeconds(many), MAX_SECONDS);
 });
 
 test('the requested length is used when the text fits', () => {
