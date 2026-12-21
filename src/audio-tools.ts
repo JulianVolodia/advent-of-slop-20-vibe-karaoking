@@ -53,7 +53,9 @@ export const encodeWav = (channels: Float32Array[], rate: number): Blob => {
   let offset = 44;
   for (let i = 0; i < count; i++) {
     for (const channel of channels) {
-      const sample = Math.round((channel[i] ?? 0) * 32767);
+      // Clamped first: a 16-bit sample outside [-1, 1] would wrap around and click.
+      const clipped = Math.max(-1, Math.min(1, channel[i] ?? 0));
+      const sample = Math.round(clipped * 32767);
       view.setInt16(offset, sample, true);
       offset += 2;
     }

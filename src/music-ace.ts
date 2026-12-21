@@ -42,6 +42,7 @@ const EMBED_DIM = 1024;
 const LATENT_DIM = 64;
 const REFER_FRAMES = 750;
 const WINDOW = 300; // latent frames decoded at once (12 s), to keep memory low
+const CONTEXT = 25; // extra latent frames (1 s) decoded on each side of a window, so the joins are smooth
 const STEPS = [1.0, 0.9545454545454546, 0.9, 0.8333333333333334, 0.75, 0.6428571428571429, 0.5, 0.3];
 
 // Reports each stage, so the page can show what is happening.
@@ -198,13 +199,21 @@ const decodeLatents = async (cache: Cache, x: Float32Array, frames: number): Pro
   const right: Float32Array[] = [];
   for (let s = 0; s < frames; s += WINDOW) {
     const len = Math.min(WINDOW, frames - s);
-    const piece = new Float32Array(LATENT_DIM * len);
-    for (let c = 0; c < LATENT_DIM; c++) piece.set(latents.subarray(c * frames + s, c * frames + s + len), c * len);
-    const out = await vae.run({ latents: new ort.Tensor('float32', piece, [1, LATENT_DIM, len]) });
+    // Each window is decoded with CONTEXT extra frames on both sides, and only its own part is kept. Without the
+    // context, every window edge is decoded on its own and the joins click.
+    const from = Math.max(0, s - CONTEXT);
+    const to = Math.min(frames, s + len + CONTEXT);
+    const pieceLen = to - from;
+    const piece = new Float32Array(LATENT_DIM * pieceLen);
+    for (let c = 0; c < LATENT_DIM; c++) piece.set(latents.subarray(c * frames + from, c * frames + to), c * pieceLen);
+    const out = await vae.run({ latents: new ort.Tensor('float32', piece, [1, LATENT_DIM, pieceLen]) });
     const audio = (out[vae.outputNames[0] ?? ''] as ort.Tensor).data as Float32Array;
-    const n = audio.length / 2;
-    left.push(audio.slice(0, n));
-    right.push(audio.slice(n, 2 * n));
+    const n = audio.length / 2; // samples per channel for the whole piece
+    const hop = n / pieceLen; // samples per latent frame
+    const skip = (s - from) * hop;
+    const keep = len * hop;
+    left.push(audio.slice(skip, skip + keep));
+    right.push(audio.slice(n + skip, n + skip + keep));
     await yieldToPaint();
   }
   await vae.release();
