@@ -1,23 +1,32 @@
 // Tests for the pure parts of the ACE-Step engine. Run with `pnpm test`; no models or browser are needed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseSeconds, FRAMES_PER_SECOND, halfToFloat, lyricText, MAX_SECONDS, MIN_SECONDS, metas, promptText } from './ace-plan.ts';
+import { chooseSeconds, DEFAULT_SECONDS, FRAMES_PER_SECOND, halfToFloat, lyricText, MAX_SECONDS, MIN_SECONDS, metas, promptText } from './ace-plan.ts';
 
-test('the clip length is even and at most 40 s', () => {
+test('the clip length limits: 10 to 120 s, default 30 s', () => {
   assert.equal(FRAMES_PER_SECOND, 25);
   assert.equal(MIN_SECONDS, 10);
-  assert.equal(MAX_SECONDS, 40);
+  assert.equal(MAX_SECONDS, 120);
+  assert.equal(DEFAULT_SECONDS, 30);
+});
+
+test('the requested length is used when the text fits', () => {
+  assert.equal(chooseSeconds(() => 50, 20), 30);
+  assert.equal(chooseSeconds(() => 50, 20, 45), 46);
+  assert.equal(chooseSeconds(() => 50, 20, 61), 62);
+  assert.equal(chooseSeconds(() => 50, 20, 500), 120);
+  assert.equal(chooseSeconds(() => 50, 20, 3), MIN_SECONDS);
 });
 
 test('the approved template text needs 26 s, not 24 s', () => {
   // Measured in the browser: 104 style tokens and 198 lyric tokens make a condition sequence of 303.
   // The DiT accepts at most frames / 2 of them: 300 for 24 s (fails at 301), 325 for 26 s.
-  const seconds = chooseSeconds(() => 104, 198);
+  const seconds = chooseSeconds(() => 104, 198, 24);
   assert.equal(seconds, 26);
 });
 
-test('short text gives the minimum length', () => {
-  assert.equal(chooseSeconds(() => 50, 20), MIN_SECONDS);
+test('a short request gives the minimum length', () => {
+  assert.equal(chooseSeconds(() => 50, 20, 3), MIN_SECONDS);
 });
 
 test('the chosen length is always even', () => {
@@ -40,8 +49,8 @@ test('the chosen length always fits the DiT limit', () => {
   }
 });
 
-test('lyrics that cannot fit in 40 s are refused with a message', () => {
-  assert.throws(() => chooseSeconds(() => 300, 400), /too long for 40 s/);
+test('lyrics that cannot fit in 120 s are refused with a message', () => {
+  assert.throws(() => chooseSeconds(() => 300, 1600), /too long for 120 s/);
 });
 
 test('the style text states the length and the approved setup', () => {

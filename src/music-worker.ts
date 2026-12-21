@@ -3,7 +3,7 @@
 import { generateAceMusic, unloadAceEngine } from './music-ace';
 
 export type MusicRequest =
-  | { id: number; type: 'generate'; prompt: string; lyrics: string }
+  | { id: number; type: 'generate'; prompt: string; lyrics: string; seconds: number }
   | { id: number; type: 'unload' };
 
 export type MusicReply =
@@ -28,6 +28,7 @@ self.onmessage = (event: MessageEvent<MusicRequest>): void => {
   generateAceMusic(
     request.prompt,
     request.lyrics,
+    request.seconds,
     (text) => post({ id: request.id, type: 'stage', text }),
     (step, total) => post({ id: request.id, type: 'step', step, total }),
   )

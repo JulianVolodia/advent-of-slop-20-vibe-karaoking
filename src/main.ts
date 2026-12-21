@@ -815,10 +815,12 @@ musicGenerate.addEventListener('click', () => {
   }
   // The clip length follows the lyrics; the engine picks it and reports it back.
   const lyrics = lyricsInput.value.trim();
+  // The length is the Seconds box (30 s by default, up to 120 s). Longer lyrics make the clip longer than that.
+  const requested = Math.min(120, Math.max(10, Number(musicSeconds.value) || 30));
   busy(true);
-  say('Making the music. The length follows the lyrics. The first clip is slower while the engine loads.');
+  say(`Making ${requested} s of music. The first clip is slower while the engine loads.`);
   cpuStart('Making the music');
-  generateMusicInWorker(prompt, lyrics, {
+  generateMusicInWorker(prompt, lyrics, requested, {
     stage: (text) => {
       logActivity(text);
       cpuUpdate(text);

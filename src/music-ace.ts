@@ -32,7 +32,7 @@ export const ACE_REQUIRED_FILES = [
   'dit/dit_step_int8pc.onnx.data',
   'vae/vae_decoder.onnx',
   'browser/embed_tokens_fp16.bin',
-  'browser/silence_head_fp32.bin',
+  'browser/silence_head_3000_fp32.bin',
   'tokenizer/tokenizer.json',
   'tokenizer/tokenizer_config.json',
 ];
@@ -132,7 +132,12 @@ const lyricEmbeddings = async (cache: Cache, ids: number[]): Promise<Float32Arra
 };
 
 // The clip length follows the text (see chooseSeconds). The style text states the length, so it is tokenized per length.
-const plan = (tokenizer: PreTrainedTokenizer, caption: string, lyrics: string): { seconds: number; textIds: number[]; lyricIds: number[] } => {
+const plan = (
+  tokenizer: PreTrainedTokenizer,
+  caption: string,
+  lyrics: string,
+  requested: number,
+): { seconds: number; textIds: number[]; lyricIds: number[] } => {
   const lyricIds = tokenizer.encode(lyricText(lyrics));
   const styleIds = new Map<number, number[]>();
   const styleTokens = (seconds: number): number => {
@@ -140,7 +145,7 @@ const plan = (tokenizer: PreTrainedTokenizer, caption: string, lyrics: string): 
     styleIds.set(seconds, ids);
     return ids.length;
   };
-  const seconds = chooseSeconds(styleTokens, lyricIds.length);
+  const seconds = chooseSeconds(styleTokens, lyricIds.length, requested);
   return { seconds, textIds: styleIds.get(seconds) ?? [], lyricIds };
 };
 
@@ -219,6 +224,7 @@ const decodeLatents = async (cache: Cache, x: Float32Array, frames: number): Pro
 export const generateAceMusic = async (
   caption: string,
   lyrics: string,
+  requestedSeconds: number,
   onStage: AceStage,
   onStep: (step: number, total: number) => void,
   seed: number = Math.floor(Math.random() * 2 ** 31),
@@ -232,11 +238,11 @@ export const generateAceMusic = async (
     JSON.parse(await (await readBlob(cache, 'tokenizer/tokenizer.json')).text()),
     JSON.parse(await (await readBlob(cache, 'tokenizer/tokenizer_config.json')).text()),
   );
-  const { seconds, textIds, lyricIds } = plan(tokenizer, caption, lyrics);
+  const { seconds, textIds, lyricIds } = plan(tokenizer, caption, lyrics, requestedSeconds);
   const frames = seconds * FRAMES_PER_SECOND;
 
   onStage('Music: reading the words');
-  const silence = new Float32Array(await (await readBlob(cache, 'browser/silence_head_fp32.bin')).arrayBuffer());
+  const silence = new Float32Array(await (await readBlob(cache, 'browser/silence_head_3000_fp32.bin')).arrayBuffer());
   const lyricEmb = await lyricEmbeddings(cache, lyricIds);
 
   onStage('Music: understanding the style (text encoder)');

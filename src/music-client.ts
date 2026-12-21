@@ -51,10 +51,11 @@ const send = (request: MusicRequest, onReply: (reply: MusicReply) => void): Prom
 export const generateMusicInWorker = async (
   prompt: string,
   lyrics: string,
+  seconds: number,
   callbacks: { stage: (text: string) => void; step: (step: number, total: number) => void },
 ): Promise<{ blob: Blob; seconds: number }> => {
   const id = nextId++;
-  const reply = await send({ id, type: 'generate', prompt, lyrics }, (message) => {
+  const reply = await send({ id, type: 'generate', prompt, lyrics, seconds }, (message) => {
     if (message.type === 'stage') callbacks.stage(message.text);
     else if (message.type === 'step') callbacks.step(message.step, message.total);
   });

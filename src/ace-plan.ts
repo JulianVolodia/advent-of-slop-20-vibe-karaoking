@@ -3,8 +3,9 @@
 
 export const FRAMES_PER_SECOND = 25; // one latent frame every 1920 samples at 48 kHz
 export const MIN_SECONDS = 10;
-// The stored silence head has 1000 frames, which caps the clip at 40 s. Even, because the DiT works on pairs of frames.
-export const MAX_SECONDS = Math.floor(1000 / FRAMES_PER_SECOND / 2) * 2;
+export const DEFAULT_SECONDS = 30;
+// The stored silence head has 3000 frames, which caps the clip at 120 s. Even, because the DiT works on pairs of frames.
+export const MAX_SECONDS = Math.floor(3000 / FRAMES_PER_SECOND / 2) * 2;
 
 const DIT_INSTRUCTION = 'Fill the audio semantic mask based on the given conditions:';
 const LANGUAGE = 'en';
@@ -18,10 +19,16 @@ export const promptText = (caption: string, seconds: number): string =>
 
 export const lyricText = (lyrics: string): string => `# Languages\n${LANGUAGE}\n\n# Lyric\n${lyrics}<|endoftext|>`;
 
-// Picks the clip length. The condition sequence (style tokens + lyric tokens + 1) has to fit in half the latent frames,
-// the DiT's limit. The length is even. The style text states the length, so its token count is asked for each length.
-export const chooseSeconds = (styleTokens: (seconds: number) => number, lyricTokens: number): number => {
-  for (let seconds = MIN_SECONDS; seconds <= MAX_SECONDS; seconds += 2) {
+// Picks the clip length: the requested length, rounded up to an even number and kept within the limits, or longer
+// when the text needs it. The condition sequence (style tokens + lyric tokens + 1) has to fit in half the latent frames,
+// the DiT's limit. The style text states the length, so its token count is asked for each length.
+export const chooseSeconds = (
+  styleTokens: (seconds: number) => number,
+  lyricTokens: number,
+  requested: number = DEFAULT_SECONDS,
+): number => {
+  const wanted = Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, Math.ceil(requested / 2) * 2));
+  for (let seconds = wanted; seconds <= MAX_SECONDS; seconds += 2) {
     const needed = styleTokens(seconds) + lyricTokens + 1;
     if (needed <= (seconds * FRAMES_PER_SECOND) / 2) return seconds;
   }
