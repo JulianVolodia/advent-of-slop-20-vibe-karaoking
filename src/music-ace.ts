@@ -6,8 +6,14 @@
 
 import * as ort from 'onnxruntime-web/wasm';
 import { PreTrainedTokenizer } from '@huggingface/transformers';
-import { encodeWav, seededNormal, type OnnxDownloadProgress } from './music-onnx';
+import { encodeWav, seededNormal } from './audio-tools';
 import { chooseSeconds, FRAMES_PER_SECOND, halfToFloat, lyricText, promptText } from './ace-plan';
+
+export interface OnnxDownloadProgress {
+  file: string;
+  loaded: number;
+  total: number;
+}
 
 export const ACE_REPO = 'julianvolodia/ace-step-1.5-onnx';
 export const ACE_CACHE_NAME = 'ace15-onnx-v1';

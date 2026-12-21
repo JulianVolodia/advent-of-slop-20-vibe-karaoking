@@ -50,7 +50,6 @@ export const verifyCachedRepo = async (
   for (const request of stored) {
     const path = repoPath(request.url);
     // The music model's download writes a completion marker next to the files; it is not a repository file.
-    if (path.endsWith('__sa3_complete__.json')) continue;
     const entry = entries.get(path);
     if (!entry) {
       problems.push(`${path}: not a file of the repository`);
