@@ -11,17 +11,29 @@ type Generator = ((messages: Message[], options: Record<string, unknown>) => Pro
 const MODEL = 'onnx-community/Qwen2.5-0.5B-Instruct';
 
 // The language model has its own loader: it is loaded once, freed on its own, and never shares state with the others.
+// WebGPU is tried first (the model writes many times faster on a graphics card); if the browser has no WebGPU
+// or it fails, the CPU (WASM) runs it, as before.
+const hasWebGPU = (): boolean => typeof navigator !== 'undefined' && 'gpu' in navigator;
 const languageLoader = createModelLoader<Generator>(
   'language',
-  (onProgress) =>
-    pipeline('text-generation', MODEL, {
-      dtype: 'q4',
+  async (onProgress) => {
+    const options = {
+      dtype: 'q4' as const,
       progress_callback: (info: { status?: string; file?: string; progress?: number }) => {
         if (info.status === 'progress' && typeof info.progress === 'number') {
           onProgress(info.progress, info.file ?? '');
         }
       },
-    }) as unknown as Promise<Generator>,
+    };
+    if (hasWebGPU()) {
+      try {
+        return (await pipeline('text-generation', MODEL, { ...options, device: 'webgpu' as const })) as unknown as Generator;
+      } catch {
+        // No usable GPU adapter: fall back to the CPU below.
+      }
+    }
+    return (await pipeline('text-generation', MODEL, options)) as unknown as Generator;
+  },
   (generator) => (generator as unknown as { dispose?: () => Promise<void> }).dispose?.(),
 );
 
