@@ -10,9 +10,13 @@ export const MAX_SECONDS = Math.floor(3000 / FRAMES_PER_SECOND / 2) * 2;
 const DIT_INSTRUCTION = 'Fill the audio semantic mask based on the given conditions:';
 const LANGUAGE = 'en';
 
-// The approved setup: no BPM, key E minor.
+// The approved setup: no BPM, key E minor. One source for the DiT text and the 5Hz LM prompt, so both get the same metas.
+export const META_BPM: number | null = null;
+export const META_KEY = 'E minor';
+export const META_TIME_SIGNATURE = '4/4';
+
 export const metas = (seconds: number): string =>
-  `- bpm: N/A\n- timesignature: 4/4\n- keyscale: E minor\n- duration: ${seconds} seconds\n`;
+  `- bpm: ${META_BPM ?? 'N/A'}\n- timesignature: ${META_TIME_SIGNATURE}\n- keyscale: ${META_KEY}\n- duration: ${seconds} seconds\n`;
 
 export const promptText = (caption: string, seconds: number): string =>
   `# Instruction\n${DIT_INSTRUCTION}\n\n# Caption\n${caption}\n\n# Metas\n${metas(seconds)}<|endoftext|>\n`;

@@ -23,7 +23,7 @@ const getWorker = (): Worker => {
       if (reply.type === 'error') {
         waiting.delete(reply.id);
         entry.reject(new Error(reply.message));
-      } else if (reply.type === 'done' || reply.type === 'unloaded') {
+      } else if (reply.type === 'done' || reply.type === 'unloaded' || reply.type === 'downloaded') {
         waiting.delete(reply.id);
         entry.resolve(reply);
       }
@@ -79,4 +79,15 @@ export const unloadMusicInWorker = async (): Promise<void> => {
   if (worker === null) return;
   const id = nextId++;
   await send({ id, type: 'unload' }, () => {});
+};
+
+// Downloads the music model into the browser's file storage, inside the worker. Progress comes as file, loaded, total.
+export const downloadMusicInWorker = async (
+  onProgress: (progress: { file: string; loaded: number; total: number }) => void,
+): Promise<void> => {
+  const id = nextId++;
+  const reply = await send({ id, type: 'download' }, (message) => {
+    if (message.type === 'progress') onProgress({ file: message.file, loaded: message.loaded, total: message.total });
+  });
+  if (reply.type !== 'downloaded') throw new Error('The music worker sent an unexpected reply');
 };

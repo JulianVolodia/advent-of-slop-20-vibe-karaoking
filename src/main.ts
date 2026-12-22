@@ -2,8 +2,8 @@
 // Everything runs in this browser. The song is read from a local file and never uploaded anywhere.
 
 import { finishVerseInWorker, loadModelInWorker, stopWorkerJobs, transcribeInWorker } from './worker-client';
-import { ACE_CACHE_NAME, ACE_REPO, ACE_REQUIRED_FILES, aceModelStored, clearAceModel, downloadAceModel } from './music-ace';
-import { generateMusicInWorker, stopMusicJob, unloadMusicInWorker } from './music-client';
+import { aceModelStored, clearAceModel, verifyAceModel } from './music-ace';
+import { downloadMusicInWorker, generateMusicInWorker, stopMusicJob, unloadMusicInWorker } from './music-client';
 import { lyricSeconds } from './ace-plan';
 import { verifyCachedRepo, type VerifyResult } from './verify';
 
@@ -538,7 +538,6 @@ const REQUIRED_FILES: Record<'speech' | 'language', string[]> = {
   language: ['onnx/model_q4.onnx', 'tokenizer.json', 'config.json'],
 };
 
-const MUSIC_REQUIRED_FILES = ACE_REQUIRED_FILES;
 
 const modelCached = async (repo: string): Promise<boolean> => {
   if (typeof caches === 'undefined') return false;
@@ -776,7 +775,7 @@ const refreshOnnxState = async (): Promise<void> => {
   }
   onnxDownload.textContent = 'Checking...';
   onnxDownload.disabled = true;
-  const result = await verifyCachedRepo(ACE_CACHE_NAME, ACE_REPO, MUSIC_REQUIRED_FILES);
+  const result = await verifyAceModel();
   markDownloaded(onnxDownload, result.ok, MUSIC_IDLE);
   if (!result.ok) showProgress(0, `Music model not verified: ${result.problems.slice(0, 2).join('; ')}. Click Download to fetch it again.`);
   musicReady = result.ok;
@@ -795,11 +794,11 @@ onnxDownload.addEventListener('click', () => {
     onnxDownload,
     MUSIC_IDLE,
     (onProgress) =>
-      downloadAceModel((progress) => {
+      downloadMusicInWorker((progress) => {
         const fraction = progress.total > 0 ? progress.loaded / progress.total : 0;
         onProgress(fraction * 100, progress.file);
       }),
-    () => verifyCachedRepo(ACE_CACHE_NAME, ACE_REPO, MUSIC_REQUIRED_FILES),
+    () => verifyAceModel(),
   ).finally(() => {
     void refreshOnnxState();
   });
